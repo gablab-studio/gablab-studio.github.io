@@ -1,0 +1,5 @@
+# i .bat restano con fine riga Windows (CRLF) anche nel repo:
+# GitHub Pages li serve cosi' come sono salvati, e cmd vuole CRLF
+*.bat -text
+# gli script sh vogliono LF, anche su Windows
+*.sh text eol=lf
