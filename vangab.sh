@@ -4,9 +4,10 @@
 #
 #  Lo scarica e lo avvia vangab.bat con l'sh di Git: non serve lanciarlo a mano.
 #
-#  Uso:  vangab                   sketch in C99 (sketch.c)
+#  Uso:  vangab                   sketch in C99 (sketch.c), aperto in Vim
 #        vangab c89|cpp|gfx|sdl3  sketch in C89, C++17, C99 + raylib, C99 + SDL3
 #        vangab java [V]          sketch in Java (Sketch.java), V = 8 11 17 21 25
+#        vangab vim [file...]     Vim con il tuo setup, nella cartella corrente
 #        vangab create NOME [M]   progetto vuoto NOME in modalita' M (come sopra)
 #        vangab build [...]       clang nel PATH, poi build.sh del progetto qui
 #        vangab debug             build.sh, poi apre l'eseguibile in RAD Debugger
@@ -19,13 +20,20 @@
 #    %LOCALAPPDATA%\vangab   componenti (clang, JDK, Maven, debugger, raylib, SDL3)
 #
 #  Componenti, nello stesso repo (versioni fissate + hash):
-#    toolchain.sh (clang), jdk.sh, maven.sh, debugger.sh, raylib.sh, sdl3.sh
+#    toolchain.sh (clang), jdk.sh, maven.sh, debugger.sh, raylib.sh, sdl3.sh,
+#    vim.sh, font.sh
+#
+#  Vim: gvim nella sua finestra; vim nel terminale se sei collegato via SSH
+#  (o con VANGAB_TERM=1). Il setup e' in vim/ (vimrc tuo, plugin/vangab.vim
+#  per F5, F6 e i comandi): Vim richiama questo script con i comandi "_..."
+#  e lo stato della sessione (modalita', strict, kata) sta in $WORK/.sessione.
 #
 #  Variabili facoltative:
 #    VANGAB_PROGETTI=cartella  dove persist crea i progetti (se no C:\DEV\progetti)
 #    VANGAB_HEADLESS=1         non apre finestre ed esegue i programmi nella stessa
 #                              console: serve per i test automatici
 #    VANGAB_BASEURL=url        da dove scaricare gli script (per provarli in locale)
+#    VANGAB_TERM=1             Vim nel terminale anche senza SSH
 #
 #  I percorsi sono nella forma C:/cartella/file, che va bene sia all'sh sia ai
 #  programmi Windows. Solo il PATH vuole la forma /c/cartella (vedi addpath).
@@ -55,7 +63,12 @@ STORICO=$WORK/storico
 KATA=$WORK/kata.csv
 # il tar di Windows apre anche gli zip (quello di Git no)
 WINTAR=$(win "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe
-STRICT= DK= JDKV= MVNOK= RL= SDL3= RDBG= JAVA_HOME= MAVEN_HOME=
+STRICT= DK= JDKV= MVNOK= RL= SDL3= RDBG= JAVA_HOME= MAVEN_HOME= GVIM= VIMEXE= FONTOK=
+# questo script, per Vim che lo richiama (VANGAB_SH, l'sh, lo imposta vangab.bat)
+SCRIPT=$(win "$0")
+SESSIONE=$WORK/.sessione
+# collegato via SSH: niente finestre, Vim nel terminale
+if [ -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY" ]; then VANGAB_TERM=1; fi
 
 # ==================================================================
 #  Download
@@ -64,7 +77,9 @@ STRICT= DK= JDKV= MVNOK= RL= SDL3= RDBG= JAVA_HOME= MAVEN_HOME=
 # --- $1 = script di supporto: aggiorna la copia locale in $LIB;
 #     se la rete non c'e' usa quella gia' salvata ---
 helper() {
-    mkdir -p "$LIB"
+    mkdir -p "$(dirname "$LIB/$1")"
+    # i comandi che arrivano da Vim non scaricano: usano le copie salvate
+    [ -n "$OFFLINE" ] && [ -f "$LIB/$1" ] && return 0
     curl -fsSL -o "$LIB/$1.tmp" "$BASEURL/$1" 2>/dev/null && mv -f "$LIB/$1.tmp" "$LIB/$1"
     rm -f "$LIB/$1.tmp"
     [ -f "$LIB/$1" ] && return 0
@@ -98,6 +113,8 @@ needtc()  { [ -n "$DK" ] && return 0; helper toolchain.sh || return 1; . "$LIB/t
 needmvn() { [ -n "$MVNOK" ] && return 0; helper maven.sh || return 1; . "$LIB/maven.sh"; [ -n "$MAVEN_HOME" ] && MVNOK=1; }
 needdbg() { [ -n "$RDBG" ] && return 0; helper debugger.sh || return 1; . "$LIB/debugger.sh"; [ -n "$RDBG" ]; }
 needrl()  { [ -n "$RL" ] && return 0; helper raylib.sh || return 1; . "$LIB/raylib.sh"; [ -n "$RL" ]; }
+needvim()  { [ -n "$GVIM" ] && return 0; helper vim.sh || return 1; . "$LIB/vim.sh"; [ -n "$GVIM" ]; }
+needfont() { [ -n "$FONTOK" ] && return 0; helper font.sh || return 1; . "$LIB/font.sh"; [ -n "$FONTOK" ]; }
 needsdl() { [ -n "$SDL3" ] && return 0; helper sdl3.sh || return 1; . "$LIB/sdl3.sh"; [ -n "$SDL3" ]; }
 needjdk() {
     [ "$JDKV" = "$JVER" ] && return 0
@@ -159,7 +176,7 @@ compila() {
     fi
     if [ $? -ne 0 ]; then
         FAILS=$((FAILS + 1))
-        echo "==== Errori di compilazione: correggi in Notepad e riprova ===="
+        echo "==== Errori di compilazione: correggi e riprova con F5 ===="
         return 1
     fi
     [ -z "$KATADONE" ] && katarecord
@@ -168,40 +185,54 @@ compila() {
 
 # --- Invio: compila ed esegue in una finestra separata ---
 esegui() {
-    compila -O2 || return
-    if [ -n "$VANGAB_HEADLESS" ]; then
-        if [ "$FAMILY" = java ]; then java -cp . Sketch; else ./sketch.exe; fi
-        return
+    compila -O2 || return 1
+    if [ "$FAMILY" = java ]; then
+        _run="\"$(dos "$JAVA_HOME")\\bin\\java.exe\" -cp . Sketch"
+    else
+        _run='.\sketch.exe'
     fi
-    if [ "$FAMILY" = java ]; then _run="java -cp . Sketch"; else _run='.\sketch.exe'; fi
-    say "==== Avvio $_run in una nuova finestra (Ctrl+C la chiude, vangab resta aperto) ===="
+    if [ -n "$VANGAB_HEADLESS" ]; then
+        if [ "$FAMILY" = java ]; then "$JAVA_HOME/bin/java" -cp . Sketch; else ./sketch.exe; fi
+        return 0
+    fi
+    # nel terminale lo esegue Vim (con :!), qui gli diciamo solo cosa
+    if [ -n "$VANGAB_TERM" ]; then
+        say "@exec $_run"
+        return 0
+    fi
+    say "==== Avvio $_run in una nuova finestra ===="
     printf '@echo off\r\n%s\r\necho.\r\necho ==== programma terminato: codice %%errorlevel%% ====\r\npause\r\n' "$_run" > run.bat
-    cmd //c start "vangab sketch" //wait run.bat
+    # senza //wait: Vim resta libero mentre il programma gira
+    cmd //c start "vangab sketch" run.bat
 }
 
 debug_sketch() {
     if [ "$FAMILY" = java ]; then
         echo "Il debug per Java non c'e' ancora: per ora usa System.out.println."
-        return
+        return 1
     fi
-    compila -g -gcodeview -O0 -Wl,--pdb= || return
+    if [ -n "$VANGAB_TERM" ]; then
+        echo "RAD Debugger ha bisogno di una finestra: dal terminale non si apre."
+        return 1
+    fi
+    compila -g -gcodeview -O0 -Wl,--pdb= || return 1
     needdbg
-    [ -n "$RDBG" ] || { echo "[ERRORE] Debugger non disponibile."; return; }
-    echo "==== Apro sketch.exe in RAD Debugger: chiudilo per tornare qui ===="
-    "$RDBG" sketch.exe
+    [ -n "$RDBG" ] || { echo "[ERRORE] Debugger non disponibile."; return 1; }
+    echo "==== Apro sketch.exe in RAD Debugger ===="
+    gui "$(dos "$RDBG")" sketch.exe
 }
 
-# --- apre un programma con finestra; niente se VANGAB_HEADLESS ---
+# --- apre un programma con finestra; niente se VANGAB_HEADLESS o nel terminale ---
 gui() {
     [ -n "$VANGAB_HEADLESS" ] && return 0
+    [ -n "$VANGAB_TERM" ] && return 0
     cmd //c start "" "$@"
 }
 
-# --- foglio bianco: archivia quello attuale, apre Notepad, parte il cronometro ---
+# --- foglio bianco: archivia quello attuale, parte il cronometro del kata ---
 newsheet() {
     [ -f "$SRC" ] && archivia "$SRC"
     : > "$SRC"
-    gui notepad "$SRC"
     T0=$(date +%s)
     FAILS=0
     KATADONE=
@@ -263,54 +294,47 @@ mostrakata() {
 
 cambiamodo() {
     if [ -z "$1" ]; then
-        echo "Uso: mode c99 | c89 | cpp | gfx | sdl3 | java [8|11|17|21|25]      (ora: $LABEL)"
-        return
+        echo "Uso: :Modo c99 | c89 | cpp | gfx | sdl3 | java [8|11|17|21|25]      (ora: $LABEL)"
+        return 1
     fi
     _om=$MODE _ov=$JVER _os=$SRC _of=$FAMILY
-    setmode "$1" "$2" || return
+    setmode "$1" "$2" || return 1
     if ! needlang || ! needextra; then
         echo "Resto in modalita' $_om."
         setmode "$_om" "$_ov"
-        return
+        return 1
     fi
     if [ "$_of" != "$FAMILY" ]; then
         # linguaggio diverso: il vecchio foglio va nello storico, se ne apre uno nuovo
         [ -f "$_os" ] && archivia "$_os"
         newsheet
-        echo "Modalita': $LABEL. Il foglio $_os e' nello storico: chiudi il suo Notepad."
-        return
-    fi
-    if [ "$_os" != "$SRC" ]; then
+        echo "Il foglio $_os e' nello storico: si riparte da un foglio nuovo."
+    elif [ "$_os" != "$SRC" ]; then
         [ -f "$SRC" ] && archivia "$SRC"
         [ -f "$_os" ] && mv -f "$_os" "$SRC"
         [ -f "$SRC" ] || : > "$SRC"
-        gui notepad "$SRC"
-        echo "Il tuo codice ora e' in $SRC e l'ho aperto in un nuovo Notepad."
-        echo "Chiudi il Notepad di $_os SENZA salvare."
+        echo "Il tuo codice ora e' in $SRC."
     fi
     echo "Modalita': $LABEL"
+    say "@file $SRC"
 }
 
 # ==================================================================
 #  Progetti: persist (lo sketch diventa un progetto) e create (progetto vuoto)
 # ==================================================================
 persist() {
-    echo
-    # persist sposta il file su disco: quello che non e' salvato non c'e'
-    if [ ! -s "$SRC" ]; then
-        echo "$SRC su disco e' vuoto: salva con Ctrl+S, poi riprova persist."
-        return
-    fi
-    printf 'Nome del progetto (senza spazi, Invio per annullare): '
-    IFS= read -r PNAME || return
-    PNAME=$(printf '%s' "$PNAME" | tr -d '\r')
+    PNAME=$1
     if [ -z "$PNAME" ]; then
-        echo "Annullato."
-        return
+        echo "Uso: :Persist nome   (senza spazi)"
+        return 1
     fi
-    nomeprogetto || return
+    if [ ! -s "$SRC" ]; then
+        echo "$SRC e' vuoto: scrivi qualcosa prima di farne un progetto."
+        return 1
+    fi
+    nomeprogetto || return 1
     if [ "$FAMILY" = java ]; then
-        progetto_java || return
+        progetto_java || return 1
         # "class Sketch" diventa "class Main"
         sed 's/\bclass[[:space:]]\{1,\}Sketch\b/class Main/' "$SRC" > "$PDIR/src/main/java/Main.java" && rm -f "$SRC"
         rm -f ./*.class
@@ -321,9 +345,9 @@ persist() {
     fi
     riepilogo
     echo
-    echo "Chiudi il vecchio Notepad SENZA salvare: il codice ora vive nel progetto."
-    echo "Ti ho aperto un foglio nuovo, si riparte."
+    echo "Il codice ora vive nel progetto: qui si riparte da un foglio nuovo."
     newsheet
+    say "@file $SRC"
 }
 
 # --- vangab create NOME [modalita']: progetto vuoto, senza sketch ---
@@ -422,7 +446,7 @@ scrivi_main_java() {
     printf 'public class Main {\n    public static void main(String[] args) {\n    }\n}\n' > "$PDIR/src/main/java/Main.java"
 }
 
-# --- dopo persist o create: cosa c'e' nel progetto, poi Esplora risorse e VS Code ---
+# --- dopo persist o create: cosa c'e' nel progetto, poi Esplora risorse ---
 riepilogo() {
     echo
     say "==== Progetto creato: $(dos "$PDIR") ===="
@@ -439,7 +463,6 @@ riepilogo() {
         echo "  .vscode/      Ctrl+Shift+B compila, F5 debug, Ctrl+F5 esegue"
     fi
     gui explorer "$(dos "$PDIR")"
-    if [ -z "$VANGAB_HEADLESS" ] && command -v code >/dev/null 2>&1; then gui code "$(dos "$PDIR")"; fi
     return 0
 }
 
@@ -592,19 +615,20 @@ EOF
     _inc='"${workspaceFolder}/src/**"'
     [ -n "$GFX" ] && _inc="$_inc, \"\${workspaceFolder}/vendor/raylib/include\""
     [ -n "$SDL" ] && _inc="$_inc, \"\${workspaceFolder}/vendor/SDL3/include\""
-    cat > "$_v/c_cpp_properties.json" <<EOF
+    # font: JetBrains Mono se c'e', se no Consolas; IntelliSense con il clang di vangab
+    cat > "$_v/settings.json" <<EOF
 {
-  "configurations": [
-    {
-      "name": "llvm-mingw",
-      "compilerPath": "$DK/bin/$CC.exe",
-      "intelliSenseMode": "windows-clang-x64",
-      "includePath": [$_inc],
-      "cStandard": "$CSTD",
-      "cppStandard": "c++17"
-    }
-  ],
-  "version": 4
+  "editor.fontFamily": "'JetBrains Mono', Consolas, monospace",
+  "editor.fontSize": 14,
+  "editor.fontLigatures": false,
+  "terminal.integrated.fontFamily": "'JetBrains Mono'",
+
+  "C_Cpp.default.compilerPath": "\${env:LOCALAPPDATA}/vangab/tools/$(basename "$DK")/bin/$CC.exe",
+  "C_Cpp.default.intelliSenseMode": "windows-clang-x64",
+  "C_Cpp.default.includePath": [$_inc],
+  "C_Cpp.default.defines": ["_DEBUG"],
+  "C_Cpp.default.cStandard": "$CSTD",
+  "C_Cpp.default.cppStandard": "c++17"
 }
 EOF
 }
@@ -643,9 +667,11 @@ installa() {
         debugger) needdbg && say "RAD Debugger pronto: $(dos "$RDBG")" ;;
         raylib)   needrl && say "raylib pronta: $(dos "$RL")" ;;
         sdl3)     needsdl && say "SDL3 pronta: $(dos "$SDL3")" ;;
+        vim)      needvim && say "Vim pronto: $(dos "$GVIM")" ;;
+        font)     needfont && echo "Font JetBrains Mono installato." ;;
         *)
             [ -n "$1" ] && echo "[ERRORE] Componente sconosciuto: \"$1\""
-            echo "Uso: vangab -i clang | jdk [8|11|17|21|25] | maven | debugger | raylib | sdl3"
+            echo "Uso: vangab -i clang | jdk [8|11|17|21|25] | maven | debugger | raylib | sdl3 | vim | font"
             return 1 ;;
     esac
 }
@@ -659,12 +685,13 @@ canc() {
     echo
     echo "Verranno cancellati DEFINITIVAMENTE (niente Cestino):"
     say "  - $(dos "$WORK")   (sketch, storico, statistiche kata)"
-    say "  - $(dos "$VHOME")   (clang, JDK, Maven e le sue dipendenze, debugger, raylib, SDL3)"
+    say "  - $(dos "$VHOME")   (clang, JDK, Maven e le sue dipendenze, debugger, raylib, SDL3, Vim)"
+    echo "  - il font JetBrains Mono installato da vangab"
     say "  - le impostazioni del debugger in $(dos "$(win "$APPDATA")/raddbg")"
     echo "  - build/ e target/ nei progetti creati con persist (il codice resta)"
     echo "  - resti delle versioni precedenti (vangab-sketch, vesna, llvm-mingw, raylib, raddbg)"
     echo "  - lo script vangab.bat"
-    echo "Chiudi prima Notepad se ha modifiche non salvate che ti servono."
+    echo "Chiudi prima Vim se ha modifiche non salvate che ti servono."
     printf 'Confermi? [s/N] '
     IFS= read -r _r
     case "$_r" in
@@ -678,6 +705,7 @@ canc() {
     if [ -n "$VANGAB_PROGETTI" ]; then
         for _p in "$(win "$VANGAB_PROGETTI")"/*; do pulisci_progetto "$_p"; done
     fi
+    togli_font
     # file di lavoro di Java (si ricreano da soli)
     rm -rf "$LA/Temp/hsperfdata_$USERNAME"
     # resti delle versioni precedenti (vangab-sketch.bat, vesna.bat, sketch.bat, g.bat)
@@ -690,6 +718,15 @@ canc() {
     [ -e "$WORK" ] && say "[!] Non sono riuscito a cancellare $(dos "$WORK") del tutto (file aperto?)."
     echo "Pulizia completata."
     : > "$VHOME/.canc"
+    return 0
+}
+
+# --- toglie JetBrains Mono: i file e le voci nel registro dell'utente ---
+togli_font() {
+    _k='HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+    reg query "$_k" 2>/dev/null | tr -d '\r' | grep 'JetBrainsMono' | sed 's/    REG_SZ    .*//; s/^    //' |
+        while IFS= read -r _v; do reg delete "$_k" //v "$_v" //f >/dev/null 2>&1; done
+    rm -f "$LA"/Microsoft/Windows/Fonts/JetBrainsMono*.ttf 2>/dev/null
     return 0
 }
 
@@ -726,94 +763,165 @@ aiuto() {
 
  vangab - il tuo ambiente, su qualsiasi Windows
 
- Avvio:       vangab [c99 | c89 | cpp | gfx | sdl3]
+ Sketch:      vangab [c99 | c89 | cpp | gfx | sdl3]
               vangab java [8 | 11 | 17 | 21 | 25]
-              vangab canc     vangab help
+              apre lo sketch in Vim (gvim; via SSH vim nel terminale)
+
+ Vim:         vangab vim [file...]   Vim con il tuo setup, nella cartella corrente
 
  Progetti:    vangab create nome [modalita']   progetto vuoto (modalita' come sopra)
               vangab build    compila con build.sh (nella cartella del progetto)
               vangab debug    compila e apre RAD Debugger (C/C++)
 
  Componenti:  vangab -i X     scarica solo X, senza aprire lo sketch
-              X = clang | jdk [8 | 11 | 17 | 21 | 25] | maven | debugger | raylib | sdl3
+              X = clang | jdk [8 | 11 | 17 | 21 | 25] | maven | debugger | raylib | sdl3 | vim | font
 
- Al prompt >:
-   [Invio]       compila ed esegui (in una finestra separata)
-   debug         compila in debug e apri RAD Debugger (solo C/C++)
-   apri          riapri Notepad sul file dello sketch
-   mode X [V]    cambia modalita': c99, c89, cpp, gfx, sdl3, java [versione]
-   strict        attiva/disattiva -Werror (avvisi = errori)
-   kata          tempi e record delle tue sessioni
-   storico       apri la cartella con gli sketch dei giorni passati
-   persist       trasforma lo sketch in un progetto (poi foglio nuovo)
-   canc          cancella tutto quello che vangab ha creato
-   esci          chiudi lo script
+ Altro:       vangab canc     cancella tutto quello che vangab ha creato
+              vangab help     questo elenco
+
+ Dentro Vim (salva da solo prima di compilare):
+   F5            compila ed esegui (sketch o progetto); gli errori vanno nella quickfix
+   F6            compila in debug e apri RAD Debugger (solo C/C++)
+   :Modo X [V]   cambia modalita': c99, c89, cpp, gfx, sdl3, java [versione]
+   :Strict       attiva/disattiva -Werror (avvisi = errori)
+   :Kata         tempi e record delle tue sessioni
+   :Nuovo        lo sketch va nello storico, foglio nuovo e cronometro da capo
+   :Storico      apri la cartella con gli sketch dei giorni passati
+   :Persist nome trasforma lo sketch in un progetto
+   :Vangab       questo elenco
 
  Java: la classe si deve chiamare Sketch. Da Java 25 basta scrivere void main() { ... }
 EOF
 }
 
 # --- il prompt > ---
-ciclo() {
-    while :; do
-        _st=
-        [ -n "$STRICT" ] && _st=" strict"
-        printf '\n---- [%s%s] Salva con Ctrl+S, poi Invio = compila ed esegui   (help = comandi) ----\n> ' "$LABEL" "$_st"
-        IFS= read -r _riga || return 0
-        _riga=$(printf '%s' "$_riga" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')
-        set -f
-        set -- $_riga
-        set +f
-        case "$1" in
-            "")      esegui ;;
-            help)    aiuto ;;
-            apri)    [ -f "$SRC" ] || : > "$SRC"; gui notepad "$SRC" ;;
-            debug)   debug_sketch ;;
-            mode)    cambiamodo "$2" "$3" ;;
-            strict)
-                if [ -n "$STRICT" ]; then
-                    STRICT=
-                    echo "strict OFF: gli avvisi sono di nuovo solo avvisi."
-                else
-                    STRICT=1
-                    echo "strict ON: ogni avviso blocca la compilazione (-Werror)."
-                fi ;;
-            kata)    mostrakata ;;
-            storico)
-                if [ -d "$STORICO" ]; then gui explorer "$(dos "$STORICO")"; else echo "Lo storico e' ancora vuoto."; fi ;;
-            persist) persist ;;
-            canc)    canc && exit 0 ;;
-            esci)    return 0 ;;
-            *)       echo "Comando sconosciuto: $1   (scrivi help)" ;;
+apri_vim() {
+    needvim || { echo "[ERRORE] Vim non disponibile."; return 1; }
+    helper vim/vimrc || return 1
+    helper vim/plugin/vangab.vim || return 1
+    _cfg=$(printf '%s' "$LIB/vim" | sed 's/ /\\ /g')
+    # Vim legge solo il setup di vangab: niente _vimrc o vimfiles del PC
+    set -- -u "$LIB/vim/vimrc" -i "$VHOME/viminfo" \
+        --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,$_cfg/after packpath=$_cfg" "$@"
+    export VANGAB_SH VANGAB_SCRIPT="$SCRIPT" VANGAB_TERM
+    # Vim per Windows usa cmd.exe per :! e system(): niente SHELL dell'sh di Git
+    unset SHELL
+    [ -n "$VANGAB_HEADLESS" ] && return 0
+    if [ -n "$VANGAB_TERM" ]; then
+        "$VIMEXE" "$@"
+    else
+        needfont
+        "$GVIM" "$@"
+    fi
+}
+
+# --- la sessione dello sketch: la legge e la scrive ogni comando che arriva da Vim ---
+salva_stato() {
+    printf 'MODE=%s\nJVER=%s\nSTRICT=%s\nT0=%s\nFAILS=%s\nKATADONE=%s\n' \
+        "$MODE" "$JVER" "$STRICT" "$T0" "$FAILS" "$KATADONE" > "$SESSIONE"
+}
+
+carica_stato() {
+    MODE=c99 JVER= T0=$(date +%s) FAILS=0 KATADONE=
+    [ -f "$SESSIONE" ] && . "$SESSIONE"
+    setmode "$MODE" "$JVER" || setmode c99
+    needlang && needextra
+}
+
+# --- comandi che arrivano da Vim (plugin/vangab.vim) ---
+davim() {
+    OFFLINE=1
+    _c=$1
+    shift
+    # nella cartella di un progetto F5 e F6 lavorano sul progetto
+    if [ -f build.sh ]; then
+        case "$_c" in
+            _esegui) esegui_progetto; return ;;
+            _debug)  debug_progetto; return ;;
+            *) echo "Questo comando vale solo per lo sketch (vangab senza argomenti)."; return 1 ;;
         esac
-    done
+    fi
+    mkdir -p "$WORK" && cd "$WORK" || return 1
+    carica_stato || return 1
+    _e=0
+    case "$_c" in
+        _esegui)  esegui || _e=1 ;;
+        _debug)   debug_sketch || _e=1 ;;
+        _modo)    cambiamodo "$@" || _e=1 ;;
+        _strict)
+            if [ -n "$STRICT" ]; then
+                STRICT=
+                echo "strict OFF: gli avvisi sono di nuovo solo avvisi."
+            else
+                STRICT=1
+                echo "strict ON: ogni avviso blocca la compilazione (-Werror)."
+            fi ;;
+        _kata)    mostrakata ;;
+        _storico)
+            if [ ! -d "$STORICO" ]; then
+                echo "Lo storico e' ancora vuoto."
+            elif [ -n "$VANGAB_TERM" ]; then
+                say "Storico: $(dos "$STORICO")"
+            else
+                gui explorer "$(dos "$STORICO")"
+            fi ;;
+        _nuovo)   newsheet; echo "Foglio nuovo, cronometro da capo."; say "@file $SRC" ;;
+        _persist) persist "$@" || _e=1 ;;
+        *)        echo "Comando sconosciuto: $_c"; _e=1 ;;
+    esac
+    salva_stato
+    return $_e
+}
+
+# --- F5 in un progetto: build.sh, poi l'eseguibile (Java: build.sh run) ---
+esegui_progetto() {
+    if [ -f pom.xml ]; then
+        _run='sh build.sh run'
+        [ -n "$VANGAB_SH" ] && _run="\"$VANGAB_SH\" build.sh run"
+    else
+        costruisci || return 1
+        _run=".\\build\\$(basename "$PWD").exe"
+        [ -f "build/$(basename "$PWD").exe" ] || { echo "Non trovo build/$(basename "$PWD").exe"; return 1; }
+    fi
+    if [ -n "$VANGAB_TERM" ]; then
+        say "@exec $_run"
+        return 0
+    fi
+    # run.bat nella cartella che git ignora gia': build/ (C) o target/ (Java)
+    _rb=build
+    [ -f pom.xml ] && _rb=target
+    mkdir -p "$_rb"
+    printf '@echo off\r\n%s\r\necho.\r\necho ==== programma terminato: codice %%errorlevel%% ====\r\npause\r\n' "$_run" > "$_rb/run.bat"
+    say "==== Avvio $_run in una nuova finestra ===="
+    cmd //c start "$(basename "$PWD")" "$_rb\\run.bat"
 }
 
 # ==================================================================
 #  Avvio
 # ==================================================================
 case "$1" in
-    canc)  canc; exit 0 ;;
-    -i)    shift; installa "$@"; exit ;;
-    help)  aiuto; exit 0 ;;
+    _*)     davim "$@"; exit ;;
+    canc)   canc; exit 0 ;;
+    -i)     shift; installa "$@"; exit ;;
+    help)   aiuto; exit 0 ;;
     create) shift; crea "$@"; exit ;;
-    build) shift; costruisci "$@"; exit ;;
-    debug) debug_progetto; exit ;;
+    build)  shift; costruisci "$@"; exit ;;
+    debug)  debug_progetto; exit ;;
+    vim)    shift; apri_vim "$@"; exit ;;
 esac
 
 setmode "${1:-c99}" "$2" || exit 1
 migra
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 
-# foglio bianco subito: scrivi mentre si scarica il resto
-newsheet
-
 if ! needlang; then
     echo "[ERRORE] Strumenti per $LABEL non disponibili."
     exit 1
 fi
 needextra || exit 1
+newsheet
+salva_stato
 if [ "$FAMILY" = java ]; then say "JDK pronto: $(dos "$JAVA_HOME")"; else say "Compilatore pronto: $(dos "$DK")"; fi
 say "Cartella di lavoro: $(dos "$WORK")"
-echo "Scrivi help per l'elenco dei comandi."
-ciclo
+echo "Apro $SRC in Vim: F5 compila ed esegue, :Vangab per i comandi."
+apri_vim "$SRC"

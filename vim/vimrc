@@ -1,0 +1,26 @@
+" ==================================================================
+"  vimrc - il mio setup di Vim, uguale su ogni PC (lo carica vangab)
+"
+"  Ogni riga e' un comando che Vim esegue all'avvio, come se lo
+"  scrivessi tu dopo i due punti (:set number, :syntax on...).
+"  Le righe che iniziano con " sono commenti.
+"  Aiuto su qualsiasi cosa: :help nome   (es. :help 'number')
+" ==================================================================
+
+" --- Passo 1: le basi ---------------------------------------------
+
+" i tasti si comportano come in un Vim moderno, non come nel vecchio vi
+set nocompatible
+" Backspace cancella anche a capo, l'indentazione e il testo gia' scritto
+set backspace=indent,eol,start
+
+" colori per la sintassi del C (e degli altri linguaggi)
+syntax on
+" riconosce il tipo di file: indentazione giusta per C, Java...
+filetype plugin indent on
+
+" numeri di riga a sinistra
+set number
+
+" il font di gvim (nel terminale decide il terminale)
+set guifont=JetBrains_Mono:h12,Consolas:h12

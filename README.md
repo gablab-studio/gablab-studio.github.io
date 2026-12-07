@@ -15,32 +15,50 @@ si scaricano solo quando servono, in versioni fissate e controllate con un hash.
 [MinGit](https://github.com/git-for-windows/git), versione fissata) e lancia
 `vangab.sh`, che fa tutto il resto. Anche i progetti usano `build.sh`.
 
+L'editor è **Vim**: gvim nella sua finestra, oppure vim nel terminale quando
+sei collegato via SSH. Il setup di Vim viaggia nel repo (`vim/`), così è
+uguale su ogni PC.
+
 ## Comandi
 
 | Comando | Cosa fa |
 |---|---|
-| `vangab` | sketch in C99: foglio bianco, Invio compila ed esegue |
+| `vangab` | sketch in C99: foglio bianco in Vim, F5 compila ed esegue |
 | `vangab c89` / `cpp` / `gfx` / `sdl3` | sketch in C89, C++17, C99 con raylib o C99 con SDL3 |
 | `vangab java [8\|11\|17\|21\|25]` | sketch in Java (predefinita 25) |
+| `vangab vim [file...]` | Vim con il tuo setup, nella cartella corrente (in un progetto F5 compila ed esegue) |
 | `vangab create nome [modalità]` | progetto vuoto, senza sketch (modalità come sopra, predefinita c99) |
 | `vangab build [...]` | nella cartella di un progetto: mette clang nel PATH e lancia `build.sh` |
 | `vangab debug` | nella cartella di un progetto C/C++: compila e apre RAD Debugger |
-| `vangab -i X [V]` | scarica solo il componente X: `clang`, `jdk [V]`, `maven`, `debugger`, `raylib`, `sdl3` |
+| `vangab -i X [V]` | scarica solo il componente X: `clang`, `jdk [V]`, `maven`, `debugger`, `raylib`, `sdl3`, `vim`, `font` |
 | `vangab help` | tutti i comandi |
 | `vangab canc` | cancella tutto quello che vangab ha creato, script compreso |
 
-Al prompt `>`:
+Dentro Vim (prima di compilare salva da solo):
 
-| Comando | Cosa fa |
+| Tasto o comando | Cosa fa |
 |---|---|
-| Invio | compila ed esegue |
-| `debug` | compila in debug e apre RAD Debugger (solo C/C++) |
-| `mode X [V]` | cambia modalità: `c99`, `c89`, `cpp`, `gfx`, `sdl3`, `java 17`... |
-| `strict` | avvisi = errori |
-| `kata` | tempi e record delle sessioni |
-| `storico` | sketch dei giorni passati |
-| `persist` | trasforma lo sketch (salvato) in un progetto, poi foglio nuovo |
-| `apri` / `esci` | riapre Notepad / chiude lo script |
+| F5 | compila ed esegue (lo sketch, o il progetto della cartella); gli errori vanno nella quickfix |
+| F6 | compila in debug e apre RAD Debugger (solo C/C++) |
+| `:Modo X [V]` | cambia modalità: `c99`, `c89`, `cpp`, `gfx`, `sdl3`, `java 17`... |
+| `:Strict` | avvisi = errori |
+| `:Kata` | tempi e record delle sessioni |
+| `:Nuovo` | lo sketch va nello storico: foglio nuovo, cronometro da capo |
+| `:Storico` | sketch dei giorni passati |
+| `:Persist nome` | trasforma lo sketch in un progetto, poi foglio nuovo |
+| `:Vangab` | tutti i comandi |
+
+Nella quickfix Invio porta all'errore, `:cnext` e `:cprev` scorrono gli errori.
+Il programma parte in una finestra separata (via SSH: dentro Vim, con `:!`).
+
+## Vim
+
+- `vim/vimrc` è il tuo setup: si costruisce un passo alla volta.
+- `vim/plugin/vangab.vim` collega Vim a vangab (F5, F6, i comandi): non serve toccarlo.
+- Vim legge solo questi file: non usa né modifica `_vimrc` e `vimfiles` del PC.
+- **gvim o vim:** gvim di default; vim nel terminale se sei collegato via SSH
+  (o con `VANGAB_TERM=1`). Il font di gvim è JetBrains Mono, che vangab installa
+  solo per il tuo utente.
 
 ## Progetti
 
@@ -67,12 +85,12 @@ dentro vangab; se ne manca uno dice quale `vangab -i` lanciare.
 | Cartella | Contenuto |
 |---|---|
 | `%USERPROFILE%\vangab` | sketch, storico, statistiche kata |
-| `%LOCALAPPDATA%\vangab\tools` | clang, JDK, Maven, RAD Debugger, raylib, SDL3 (e MinGit se Git non c'è) |
+| `%LOCALAPPDATA%\vangab\tools` | clang, JDK, Maven, RAD Debugger, raylib, SDL3, Vim (e MinGit se Git non c'è) |
 | `%LOCALAPPDATA%\vangab\m2` | dipendenze scaricate da Maven |
-| `%LOCALAPPDATA%\vangab\lib` | copie locali degli script |
+| `%LOCALAPPDATA%\vangab\lib` | copie locali degli script e del setup di Vim |
 | `C:\DEV\progetti` | progetti creati con `persist` (marcati dal file `.vangab`) |
 
-`vangab canc` cancella le prime quattro e svuota solo `build\` e `target\`
+`vangab canc` cancella le prime quattro e il font JetBrains Mono, e svuota solo `build\` e `target\`
 dei progetti marcati: il codice resta, gli altri progetti non li tocca.
 
 ## Componenti
@@ -86,6 +104,8 @@ dei progetti marcati: il codice resta, gli altri progetti non li tocca.
 | `debugger.sh` | [RAD Debugger](https://github.com/EpicGamesExt/raddebugger) | v0.9.29-alpha | SHA-256 |
 | `raylib.sh` | [raylib](https://github.com/raysan5/raylib) | 6.2 | SHA-256 |
 | `sdl3.sh` | [SDL3](https://github.com/libsdl-org/SDL) (devel mingw) | 3.4.22 | SHA-256 |
+| `vim.sh` | [Vim](https://github.com/vim/vim-win32-installer) (gvim e vim, firmati) | 9.2.1479 | SHA-256 |
+| `font.sh` | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 2.304 | SHA-256 |
 
 Per aggiornare un componente cambia versione e hash in cima al suo script
 (l'hash è nella pagina della release). vangab scarica la nuova versione
@@ -99,5 +119,6 @@ funziona anche con antivirus o proxy aziendali che analizzano HTTPS.
 | Variabile | Effetto |
 |---|---|
 | `VANGAB_PROGETTI` | cartella dove `persist` crea i progetti |
+| `VANGAB_TERM=1` | Vim nel terminale anche senza SSH |
 | `VANGAB_HEADLESS=1` | nessuna finestra, programmi nella stessa console (test automatici) |
 | `VANGAB_BASEURL` | da dove scaricare gli script, per provarli in locale (es. `file:///c:/DEV/gablab-studio.github.io`) |

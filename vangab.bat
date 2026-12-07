@@ -48,6 +48,8 @@ if not exist "%VHOME%\lib\vangab.sh" (
 )
 
 set "VANGAB_BASEURL=%BASEURL%"
+rem VANGAB_SH: Vim lo usa per richiamare vangab.sh (F5, F6, :Modo...)
+set "VANGAB_SH=%SH%"
 "%SH%" "%VHOME%\lib\vangab.sh" %*
 set "RC=%errorlevel%"
 if not exist "%VHOME%\.canc" exit /b %RC%
