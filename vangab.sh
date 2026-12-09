@@ -294,7 +294,7 @@ mostrakata() {
 
 cambiamodo() {
     if [ -z "$1" ]; then
-        echo "Uso: :Modo c99 | c89 | cpp | gfx | sdl3 | java [8|11|17|21|25]      (ora: $LABEL)"
+        echo "Uso: :Mode c99 | c89 | cpp | gfx | sdl3 | java [8|11|17|21|25]      (ora: $LABEL)"
         return 1
     fi
     _om=$MODE _ov=$JVER _os=$SRC _of=$FAMILY
@@ -782,7 +782,7 @@ aiuto() {
  Dentro Vim (salva da solo prima di compilare):
    F5            compila ed esegui (sketch o progetto); gli errori vanno nella quickfix
    F6            compila in debug e apri RAD Debugger (solo C/C++)
-   :Modo X [V]   cambia modalita': c99, c89, cpp, gfx, sdl3, java [versione]
+   :Mode X [V]   cambia modalita': c99, c89, cpp, gfx, sdl3, java [versione]
    :Strict       attiva/disattiva -Werror (avvisi = errori)
    :Kata         tempi e record delle tue sessioni
    :Nuovo        lo sketch va nello storico, foglio nuovo e cronometro da capo

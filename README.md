@@ -40,7 +40,7 @@ Dentro Vim (prima di compilare salva da solo):
 |---|---|
 | F5 | compila ed esegue (lo sketch, o il progetto della cartella); gli errori vanno nella quickfix |
 | F6 | compila in debug e apre RAD Debugger (solo C/C++) |
-| `:Modo X [V]` | cambia modalità: `c99`, `c89`, `cpp`, `gfx`, `sdl3`, `java 17`... |
+| `:Mode X [V]` | cambia modalità: `c99`, `c89`, `cpp`, `gfx`, `sdl3`, `java 17`... |
 | `:Strict` | avvisi = errori |
 | `:Kata` | tempi e record delle sessioni |
 | `:Nuovo` | lo sketch va nello storico: foglio nuovo, cronometro da capo |

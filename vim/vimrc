@@ -22,5 +22,57 @@ filetype plugin indent on
 " numeri di riga a sinistra
 set number
 
+" Tab sulla riga dei comandi mostra un menu con le scelte possibili
+" (es. :colorscheme + spazio + Tab elenca i temi)
+set wildmenu
+set wildoptions=pum
+
 " il font di gvim (nel terminale decide il terminale)
 set guifont=JetBrains_Mono:h12,Consolas:h12
+
+" --- Passo 2: aspetto e scrittura ----------------------------------
+
+" -- aspetto --
+" il tema (prova gli altri con :colorscheme + spazio + Tab)
+colorscheme habamax
+" evidenzia la riga dove sta il cursore
+set cursorline
+" tiene sempre 5 righe visibili sopra e sotto il cursore
+set scrolloff=5
+" barra in basso sempre visibile: nome del file, riga e colonna
+set laststatus=2
+set ruler
+" mostra i tasti di un comando mentre li scrivi (es. d2w)
+set showcmd
+" gvim: via la barra delle icone, resta il menu (utile all'inizio)
+set guioptions-=T
+
+" -- indentazione: 4 spazi, mai caratteri Tab --
+" il tasto Tab inserisce spazi
+set expandtab
+" quanto vale un Tab gia' presente nel file
+set tabstop=4
+" di quanto spostano >> << e l'indentazione automatica
+set shiftwidth=4
+" Backspace cancella 4 spazi alla volta, come fossero un Tab
+set softtabstop=4
+" una riga nuova parte con l'indentazione di quella sopra
+set autoindent
+
+" -- ricerca: /testo poi Invio, n = successivo, N = precedente --
+" salta al risultato mentre scrivi
+set incsearch
+" colora tutti i risultati (:noh li spegne)
+set hlsearch
+" ignora maiuscole/minuscole...
+set ignorecase
+" ...a meno che tu non ne scriva una
+set smartcase
+
+" -- comodita' --
+" copia e incolla con gli appunti di Windows (y copia, p incolla)
+set clipboard=unnamed
+" mouse attivo anche nel terminale
+set mouse=a
+" puoi passare a un altro file senza aver salvato quello aperto
+set hidden

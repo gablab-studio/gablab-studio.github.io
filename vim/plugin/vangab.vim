@@ -9,7 +9,7 @@ vim9script noclear
 #  Ogni comando salva i file e richiama vangab.sh con l'sh di Git
 #  (VANGAB_SH e VANGAB_SCRIPT li imposta vangab prima di aprire Vim).
 #  vangab.sh risponde con testo normale piu' due righe speciali:
-#    @file F   apri il file F (lo sketch e' cambiato: :Modo, :Persist, :Nuovo)
+#    @file F   apri il file F (lo sketch e' cambiato: :Mode, :Persist, :Nuovo)
 #    @exec C   esegui C con :! (solo nel terminale, dove non ci sono finestre)
 #  Se la compilazione fallisce, gli errori vanno nella quickfix:
 #  Invio su una riga ti porta all'errore, :cnext e :cprev scorrono.
@@ -95,7 +95,7 @@ inoremap <F5> <Esc><Cmd>call g:VangabComando('_esegui')<CR>
 nnoremap <F6> <Cmd>call g:VangabComando('_debug')<CR>
 inoremap <F6> <Esc><Cmd>call g:VangabComando('_debug')<CR>
 
-command! -nargs=+ Modo call g:VangabComando('_modo ' .. <q-args>)
+command! -nargs=+ Mode call g:VangabComando('_modo ' .. <q-args>)
 command! -nargs=1 Persist call g:VangabComando('_persist ' .. <q-args>)
 command! Strict call g:VangabComando('_strict')
 command! Kata call g:VangabComando('_kata')
