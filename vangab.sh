@@ -977,7 +977,9 @@ esegui_progetto() {
     mkdir -p "$_rb"
     printf '@echo off\r\n%s\r\necho.\r\necho ==== programma terminato: codice %%errorlevel%% ====\r\npause\r\n' "$_run" > "$_rb/run.bat"
     say "==== Avvio $_run in una nuova finestra ===="
-    cmd //c start "$(basename "$PWD")" "$_rb\\run.bat"
+    # il titolo deve contenere uno spazio: senza, l'sh toglie le virgolette
+    # e start lo scambia per il programma da lanciare
+    cmd //c start "vangab $(basename "$PWD")" "$_rb\\run.bat"
 }
 
 # ==================================================================
