@@ -18,8 +18,6 @@ set "GIT_TAG=v2.56.1.windows.2"
 set "GIT_SHA=e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28"
 set "MINGIT=%VHOME%\tools\mingit-%GIT_VER%"
 
-rem la cartella della versione precedente (vangab-sketch) diventa quella di vangab
-if not exist "%VHOME%" if exist "%LOCALAPPDATA%\vangab-sketch" move "%LOCALAPPDATA%\vangab-sketch" "%VHOME%" >nul 2>&1
 if not exist "%VHOME%\lib" mkdir "%VHOME%\lib"
 if exist "%VHOME%\.canc" del "%VHOME%\.canc"
 rem una copia fissa di questo script: la usano i task di VS Code dei progetti

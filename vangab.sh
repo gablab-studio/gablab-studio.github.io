@@ -689,7 +689,6 @@ canc() {
     echo "  - il font JetBrains Mono installato da vangab"
     say "  - le impostazioni del debugger in $(dos "$(win "$APPDATA")/raddbg")"
     echo "  - build/ e target/ nei progetti creati con persist (il codice resta)"
-    echo "  - resti delle versioni precedenti (vangab-sketch, vesna, llvm-mingw, raylib, raddbg)"
     echo "  - lo script vangab.bat"
     echo "Chiudi prima Vim se ha modifiche non salvate che ti servono."
     printf 'Confermi? [s/N] '
@@ -708,13 +707,6 @@ canc() {
     togli_font
     # file di lavoro di Java (si ricreano da soli)
     rm -rf "$LA/Temp/hsperfdata_$USERNAME"
-    # resti delle versioni precedenti (vangab-sketch.bat, vesna.bat, sketch.bat, g.bat)
-    taskkill //im vesna.exe //f >/dev/null 2>&1
-    reg delete 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' //v Vesna //f >/dev/null 2>&1
-    rm -rf "$LA/vangab-sketch" "$UP/vangab-sketch" "$LA/vesna" "$UP/vesna" \
-        "$LA"/llvm-mingw-* "$LA"/raylib-* "$LA/raddbg" "$LA/Temp/llvm-mingw-x"
-    rm -f "$LA"/Temp/vangab-*.zip "$LA"/Temp/vesna-*.zip "$LA"/Temp/llvm-mingw.zip \
-        "$LA"/Temp/raddbg.zip "$LA"/Temp/raylib.zip
     [ -e "$WORK" ] && say "[!] Non sono riuscito a cancellare $(dos "$WORK") del tutto (file aperto?)."
     echo "Pulizia completata."
     : > "$VHOME/.canc"
@@ -731,7 +723,7 @@ togli_font() {
 }
 
 pulisci_progetto() {
-    [ -f "$1/.vangab" ] || [ -f "$1/.vangab-sketch" ] || [ -f "$1/.vesna" ] || return 0
+    [ -f "$1/.vangab" ] || return 0
     if [ -d "$1/build" ]; then
         rm -rf "$1/build"
         mkdir -p "$1/build"
@@ -742,20 +734,6 @@ pulisci_progetto() {
         say "Cancellata: $(dos "$1")\\target"
     fi
     return 0
-}
-
-# --- sposta i dati delle versioni precedenti (vangab-sketch, vesna, gabcode) in $WORK ---
-migra() {
-    [ -d "$WORK" ] && return 0
-    for _o in "$UP/vangab-sketch" "$UP/vesna" "$UP/gabcode"; do
-        [ -d "$_o" ] || continue
-        if mv "$_o" "$WORK" 2>/dev/null; then
-            say "Ho spostato i tuoi sketch, lo storico e i kata da $(dos "$_o") a $(dos "$WORK")."
-        else
-            say "[!] Non sono riuscito a spostare $(dos "$_o"): lo lascio dov'e'."
-        fi
-        return 0
-    done
 }
 
 aiuto() {
@@ -913,7 +891,6 @@ case "$1" in
 esac
 
 setmode "${1:-c99}" "$2" || exit 1
-migra
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 
 if ! needlang; then
