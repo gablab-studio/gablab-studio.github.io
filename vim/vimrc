@@ -76,3 +76,23 @@ set clipboard=unnamed
 set mouse=a
 " puoi passare a un altro file senza aver salvato quello aperto
 set hidden
+
+" --- Passo 3: l'albero dei file (plugin NERDTree) ------------------
+"  Nell'albero:  Invio  apre il file accanto all'albero (stessa scheda)
+"                t      apre il file in una scheda nuova
+"                s / i  apre il file dividendo la finestra (verticale / orizzontale)
+"                m      menu: nuovo file, rinomina, cancella, copia
+"                ?      tutti i tasti
+"  Ctrl+w poi w  passa dall'albero al codice e viceversa
+
+" Ctrl+n apre e chiude l'albero, sulla cartella della scheda (il progetto)
+nnoremap <C-n> <Cmd>NERDTreeToggle<CR>
+" un clic apre le cartelle, doppio clic apre i file
+let g:NERDTreeMouseMode = 2
+" mostra anche i file nascosti (.vscode, .gitignore...)
+let g:NERDTreeShowHidden = 1
+" se in una scheda resta solo l'albero, chiude la scheda
+augroup albero
+    autocmd!
+    autocmd BufEnter * if winnr('$') == 1 && exists('b:NERDTree') && b:NERDTree.isTabTree() | call feedkeys(":quit\<CR>:\<BS>") | endif
+augroup END

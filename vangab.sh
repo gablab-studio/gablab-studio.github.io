@@ -18,10 +18,12 @@
 #  Dove finiscono le cose:
 #    %USERPROFILE%\vangab    sketch, storico, statistiche kata
 #    %LOCALAPPDATA%\vangab   componenti (clang, JDK, Maven, debugger, raylib, SDL3)
+#                            e una copia di vangab.bat, nel PATH dell'utente:
+#                            "vangab" funziona da qualsiasi cartella
 #
 #  Componenti, nello stesso repo (versioni fissate + hash):
 #    toolchain.sh (clang), jdk.sh, maven.sh, debugger.sh, raylib.sh, sdl3.sh,
-#    vim.sh, font.sh
+#    vim.sh, font.sh, vimplugin.sh (i plugin di Vim)
 #
 #  Vim: gvim nella sua finestra; vim nel terminale se sei collegato via SSH
 #  (o con VANGAB_TERM=1). Il setup e' in vim/ (vimrc tuo, plugin/vangab.vim
@@ -63,10 +65,13 @@ STORICO=$WORK/storico
 KATA=$WORK/kata.csv
 # il tar di Windows apre anche gli zip (quello di Git no)
 WINTAR=$(win "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe
-STRICT= DK= JDKV= MVNOK= RL= SDL3= RDBG= JAVA_HOME= MAVEN_HOME= GVIM= VIMEXE= FONTOK=
+STRICT= DK= JDKV= MVNOK= RL= SDL3= RDBG= JAVA_HOME= MAVEN_HOME= GVIM= VIMEXE= FONTOK= VIMPACK=
 # questo script, per Vim che lo richiama (VANGAB_SH, l'sh, lo imposta vangab.bat)
 SCRIPT=$(win "$0")
 SESSIONE=$WORK/.sessione
+# la voce di vangab nel PATH dell'utente (scritta cosi', vale per chiunque)
+ENVKEY='HKCU\Environment'
+VPATH='%LOCALAPPDATA%\vangab'
 # collegato via SSH: niente finestre, Vim nel terminale
 if [ -n "$SSH_CONNECTION$SSH_CLIENT$SSH_TTY" ]; then VANGAB_TERM=1; fi
 
@@ -115,6 +120,7 @@ needdbg() { [ -n "$RDBG" ] && return 0; helper debugger.sh || return 1; . "$LIB/
 needrl()  { [ -n "$RL" ] && return 0; helper raylib.sh || return 1; . "$LIB/raylib.sh"; [ -n "$RL" ]; }
 needvim()  { [ -n "$GVIM" ] && return 0; helper vim.sh || return 1; . "$LIB/vim.sh"; [ -n "$GVIM" ]; }
 needfont() { [ -n "$FONTOK" ] && return 0; helper font.sh || return 1; . "$LIB/font.sh"; [ -n "$FONTOK" ]; }
+needplug() { [ -n "$VIMPACK" ] && return 0; helper vimplugin.sh || return 1; . "$LIB/vimplugin.sh"; [ -n "$VIMPACK" ]; }
 needsdl() { [ -n "$SDL3" ] && return 0; helper sdl3.sh || return 1; . "$LIB/sdl3.sh"; [ -n "$SDL3" ]; }
 needjdk() {
     [ "$JDKV" = "$JVER" ] && return 0
@@ -335,19 +341,23 @@ persist() {
     nomeprogetto || return 1
     if [ "$FAMILY" = java ]; then
         progetto_java || return 1
+        _main=$PDIR/src/main/java/Main.java
         # "class Sketch" diventa "class Main"
-        sed 's/\bclass[[:space:]]\{1,\}Sketch\b/class Main/' "$SRC" > "$PDIR/src/main/java/Main.java" && rm -f "$SRC"
+        sed 's/\bclass[[:space:]]\{1,\}Sketch\b/class Main/' "$SRC" > "$_main" && rm -f "$SRC"
         rm -f ./*.class
     else
         progetto_c
-        mv -f "$SRC" "$PDIR/src/$MAINF"
+        _main=$PDIR/src/$MAINF
+        mv -f "$SRC" "$_main"
         rm -f sketch.exe sketch.pdb
     fi
-    riepilogo
+    riepilogo vim
     echo
-    echo "Il codice ora vive nel progetto: qui si riparte da un foglio nuovo."
+    echo "Il progetto si apre in una nuova scheda; in questa riparti da un foglio nuovo."
     newsheet
     say "@file $SRC"
+    # Vim apre il progetto in una scheda tutta sua (vedi plugin/vangab.vim)
+    say "@progetto $_main"
 }
 
 # --- vangab create NOME [modalita']: progetto vuoto, senza sketch ---
@@ -446,7 +456,8 @@ scrivi_main_java() {
     printf 'public class Main {\n    public static void main(String[] args) {\n    }\n}\n' > "$PDIR/src/main/java/Main.java"
 }
 
-# --- dopo persist o create: cosa c'e' nel progetto, poi Esplora risorse ---
+# --- dopo persist o create: cosa c'e' nel progetto, poi Esplora risorse
+#     (non con "vim": il progetto lo apre Vim) ---
 riepilogo() {
     echo
     say "==== Progetto creato: $(dos "$PDIR") ===="
@@ -462,7 +473,7 @@ riepilogo() {
         echo "  build.sh      compila in build/$PNAME.exe   (vangab build)"
         echo "  .vscode/      Ctrl+Shift+B compila, F5 debug, Ctrl+F5 esegue"
     fi
-    gui explorer "$(dos "$PDIR")"
+    [ "$1" = vim ] || gui explorer "$(dos "$PDIR")"
     return 0
 }
 
@@ -669,9 +680,10 @@ installa() {
         sdl3)     needsdl && say "SDL3 pronta: $(dos "$SDL3")" ;;
         vim)      needvim && say "Vim pronto: $(dos "$GVIM")" ;;
         font)     needfont && echo "Font JetBrains Mono installato." ;;
+        plugin)   needplug && say "Plugin di Vim pronti: $(dos "$VIMPACK")" ;;
         *)
             [ -n "$1" ] && echo "[ERRORE] Componente sconosciuto: \"$1\""
-            echo "Uso: vangab -i clang | jdk [8|11|17|21|25] | maven | debugger | raylib | sdl3 | vim | font"
+            echo "Uso: vangab -i clang | jdk [8|11|17|21|25] | maven | debugger | raylib | sdl3 | vim | font | plugin"
             return 1 ;;
     esac
 }
@@ -687,6 +699,7 @@ canc() {
     say "  - $(dos "$WORK")   (sketch, storico, statistiche kata)"
     say "  - $(dos "$VHOME")   (clang, JDK, Maven e le sue dipendenze, debugger, raylib, SDL3, Vim)"
     echo "  - il font JetBrains Mono installato da vangab"
+    echo "  - vangab dal PATH dell'utente"
     say "  - le impostazioni del debugger in $(dos "$(win "$APPDATA")/raddbg")"
     echo "  - build/ e target/ nei progetti creati con persist (il codice resta)"
     echo "  - lo script vangab.bat"
@@ -705,6 +718,7 @@ canc() {
         for _p in "$(win "$VANGAB_PROGETTI")"/*; do pulisci_progetto "$_p"; done
     fi
     togli_font
+    togli_path
     # file di lavoro di Java (si ricreano da soli)
     rm -rf "$LA/Temp/hsperfdata_$USERNAME"
     [ -e "$WORK" ] && say "[!] Non sono riuscito a cancellare $(dos "$WORK") del tutto (file aperto?)."
@@ -719,6 +733,51 @@ togli_font() {
     reg query "$_k" 2>/dev/null | tr -d '\r' | grep 'JetBrainsMono' | sed 's/    REG_SZ    .*//; s/^    //' |
         while IFS= read -r _v; do reg delete "$_k" //v "$_v" //f >/dev/null 2>&1; done
     rm -f "$LA"/Microsoft/Windows/Fonts/JetBrainsMono*.ttf 2>/dev/null
+    return 0
+}
+
+# --- il PATH dell'utente, cosi' com'e' nel registro (le %VARIABILI% non
+#     espanse). 1 se il registro non si legge: in quel caso non va toccato ---
+leggi_path() {
+    reg query "$ENVKEY" >/dev/null 2>&1 || return 1
+    UPATH=$(reg query "$ENVKEY" //v Path 2>/dev/null | tr -d '\r' |
+        sed -n 's/^ *[Pp][Aa][Tt][Hh]  *REG_[A-Z_]*  *//p')
+    # Path c'e' ma non sono riuscito a leggerlo: meglio non toccarlo
+    if [ -z "$UPATH" ] && reg query "$ENVKEY" //v Path >/dev/null 2>&1; then return 1; fi
+    return 0
+}
+
+# --- aggiunge %LOCALAPPDATA%\vangab al PATH dell'utente (una volta sola) ---
+metti_path() {
+    leggi_path || return 0
+    case ";$UPATH;" in *";$VPATH;"*|*";$(dos "$VHOME");"*) return 0 ;; esac
+    reg add "$ENVKEY" //v Path //t REG_EXPAND_SZ //d "${UPATH:+$UPATH;}$VPATH" //f >/dev/null || return 0
+    # setx avvisa Windows del cambio: i cmd aperti da ora in poi vedono il PATH nuovo
+    setx VANGAB_HOME "$(dos "$VHOME")" >/dev/null 2>&1
+    echo "vangab ora e' nel PATH: nei cmd che apri da adesso basta scrivere vangab."
+}
+
+# --- toglie vangab dal PATH dell'utente (canc) ---
+togli_path() {
+    if leggi_path; then
+        _n= _d=$(dos "$VHOME") _ifs=$IFS
+        set -f
+        IFS=';'
+        for _e in $UPATH; do
+            case "$_e" in ''|"$VPATH"|"$_d") continue ;; esac
+            _n=${_n:+$_n;}$_e
+        done
+        IFS=$_ifs
+        set +f
+        if [ -z "$_n" ]; then
+            reg delete "$ENVKEY" //v Path //f >/dev/null 2>&1
+        elif [ "$_n" != "$UPATH" ]; then
+            reg add "$ENVKEY" //v Path //t REG_EXPAND_SZ //d "$_n" //f >/dev/null
+        fi
+    fi
+    # setx con valore vuoto toglie VANGAB_HOME e avvisa Windows del cambio
+    setx VANGAB_HOME "" >/dev/null 2>&1
+    reg delete "$ENVKEY" //v VANGAB_HOME //f >/dev/null 2>&1
     return 0
 }
 
@@ -752,7 +811,7 @@ aiuto() {
               vangab debug    compila e apre RAD Debugger (C/C++)
 
  Componenti:  vangab -i X     scarica solo X, senza aprire lo sketch
-              X = clang | jdk [8 | 11 | 17 | 21 | 25] | maven | debugger | raylib | sdl3 | vim | font
+              X = clang | jdk [8 | 11 | 17 | 21 | 25] | maven | debugger | raylib | sdl3 | vim | font | plugin
 
  Altro:       vangab canc     cancella tutto quello che vangab ha creato
               vangab help     questo elenco
@@ -765,7 +824,8 @@ aiuto() {
    :Kata         tempi e record delle tue sessioni
    :Nuovo        lo sketch va nello storico, foglio nuovo e cronometro da capo
    :Storico      apri la cartella con gli sketch dei giorni passati
-   :Persist nome trasforma lo sketch in un progetto
+   :Persist nome trasforma lo sketch in un progetto e lo apre in una scheda nuova
+   gt / gT       scheda successiva / precedente (F5 vale per la scheda in cui sei)
    :Vangab       questo elenco
 
  Java: la classe si deve chiamare Sketch. Da Java 25 basta scrivere void main() { ... }
@@ -777,12 +837,15 @@ apri_vim() {
     needvim || { echo "[ERRORE] Vim non disponibile."; return 1; }
     helper vim/vimrc || return 1
     helper vim/plugin/vangab.vim || return 1
+    # i plugin (vimplugin.sh): se mancano Vim parte lo stesso
+    needplug
     _cfg=$(printf '%s' "$LIB/vim" | sed 's/ /\\ /g')
+    _pack=$(printf '%s' "$VIMPACK" | sed 's/ /\\ /g')
     # Vim legge solo il setup di vangab: niente _vimrc o vimfiles del PC.
-    # packpath deve contenere anche $VIMRUNTIME: da Vim 9.1 alcuni plugin
-    # standard (netrw) sono pacchetti in $VIMRUNTIME/pack/dist/opt
+    # packpath: i plugin di vangab, e $VIMRUNTIME perche' da Vim 9.1 alcuni
+    # plugin standard (netrw) sono pacchetti in $VIMRUNTIME/pack/dist/opt
     set -- -u "$LIB/vim/vimrc" -i "$VHOME/viminfo" \
-        --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,\$VIMRUNTIME/after,$_cfg/after packpath=$_cfg,\$VIMRUNTIME" "$@"
+        --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,\$VIMRUNTIME/after,$_cfg/after packpath=$_cfg,${_pack:+$_pack,}\$VIMRUNTIME" "$@"
     export VANGAB_SH VANGAB_SCRIPT="$SCRIPT" VANGAB_TERM
     # Vim per Windows usa cmd.exe per :! e system(): niente SHELL dell'sh di Git
     unset SHELL
@@ -891,6 +954,7 @@ case "$1" in
 esac
 
 setmode "${1:-c99}" "$2" || exit 1
+metti_path
 mkdir -p "$WORK" && cd "$WORK" || exit 1
 
 if ! needlang; then

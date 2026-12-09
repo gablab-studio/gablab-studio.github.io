@@ -11,6 +11,9 @@ vim9script noclear
 #  vangab.sh risponde con testo normale piu' due righe speciali:
 #    @file F   apri il file F (lo sketch e' cambiato: :Mode, :Persist, :Nuovo)
 #    @exec C   esegui C con :! (solo nel terminale, dove non ci sono finestre)
+#    @progetto F  apri F in una scheda nuova, con la cartella del progetto
+#                 (quella di build.sh) come cartella di lavoro della scheda:
+#                 li' F5 compila ed esegue il progetto (:Persist)
 #  Se la compilazione fallisce, gli errori vanno nella quickfix:
 #  Invio su una riga ti porta all'errore, :cnext e :cprev scorrono.
 # ==================================================================
@@ -28,13 +31,15 @@ const ERRORI = '%f:%l:%c: %t%*[^:]: %m,%f:%l: %t%*[^:]: %m,%-G%.%#'
 def Vangab(args: string): dict<any>
     var cmd = shellescape($VANGAB_SH) .. ' ' .. shellescape($VANGAB_SCRIPT) .. ' ' .. args
     var righe = systemlist(cmd)
-    var r: dict<any> = {testo: [], file: '', exec: '', esito: v:shell_error}
+    var r: dict<any> = {testo: [], file: '', exec: '', progetto: '', esito: v:shell_error}
     for riga in righe
         var t = substitute(riga, '\r$', '', '')
         if t =~# '^@file '
             r.file = t[6 :]
         elseif t =~# '^@exec '
             r.exec = t[6 :]
+        elseif t =~# '^@progetto '
+            r.progetto = t[10 :]
         else
             add(r.testo, t)
         endif
@@ -70,6 +75,19 @@ def Apri(file: string)
     endif
 enddef
 
+# --- apre un file del progetto in una scheda nuova; :tcd fa della cartella
+#     del progetto (dove sta build.sh) la cartella di lavoro di quella scheda ---
+def ApriProgetto(file: string)
+    if file == ''
+        return
+    endif
+    execute 'tabnew ' .. fnameescape(file)
+    # cerca build.sh salendo dalla cartella del file (spazi e virgole
+    # vanno protetti: findfile li tratta come separatori)
+    var build = findfile('build.sh', escape(fnamemodify(file, ':p:h'), ' ,') .. ';')
+    execute 'tcd ' .. fnameescape(fnamemodify(build != '' ? build : file, ':p:h'))
+enddef
+
 # --- tutti i comandi passano di qui; globale perche' la usano mappature e comandi ---
 def g:VangabComando(args: string)
     silent! wall
@@ -81,6 +99,7 @@ def g:VangabComando(args: string)
         cclose
     endif
     Apri(r.file)
+    ApriProgetto(r.progetto)
     var testo = filter(copy(r.testo), (_, v) => v !~ '^\s*$')
     if !empty(testo)
         echo join(testo, "\n")
@@ -89,6 +108,16 @@ def g:VangabComando(args: string)
         execute '!' .. r.exec
     endif
 enddef
+
+# --- l'indice dell'aiuto dei plugin di vangab (:help NERDTree...) ---
+def AiutoPlugin()
+    for d in globpath(&packpath, 'pack/vangab/start/*/doc', 0, 1)
+        if !filereadable(d .. '/tags')
+            execute 'silent! helptags ' .. fnameescape(d)
+        endif
+    endfor
+enddef
+autocmd VimEnter * ++once AiutoPlugin()
 
 nnoremap <F5> <Cmd>call g:VangabComando('_esegui')<CR>
 inoremap <F5> <Esc><Cmd>call g:VangabComando('_esegui')<CR>
