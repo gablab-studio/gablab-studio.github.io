@@ -794,15 +794,17 @@ aiuto() {
 EOF
 }
 
-# --- il prompt > ---
+# --- apre Vim (gvim, o vim nel terminale) con il setup di vangab ---
 apri_vim() {
     needvim || { echo "[ERRORE] Vim non disponibile."; return 1; }
     helper vim/vimrc || return 1
     helper vim/plugin/vangab.vim || return 1
     _cfg=$(printf '%s' "$LIB/vim" | sed 's/ /\\ /g')
-    # Vim legge solo il setup di vangab: niente _vimrc o vimfiles del PC
+    # Vim legge solo il setup di vangab: niente _vimrc o vimfiles del PC.
+    # packpath deve contenere anche $VIMRUNTIME: da Vim 9.1 alcuni plugin
+    # standard (netrw) sono pacchetti in $VIMRUNTIME/pack/dist/opt
     set -- -u "$LIB/vim/vimrc" -i "$VHOME/viminfo" \
-        --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,$_cfg/after packpath=$_cfg" "$@"
+        --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,\$VIMRUNTIME/after,$_cfg/after packpath=$_cfg,\$VIMRUNTIME" "$@"
     export VANGAB_SH VANGAB_SCRIPT="$SCRIPT" VANGAB_TERM
     # Vim per Windows usa cmd.exe per :! e system(): niente SHELL dell'sh di Git
     unset SHELL
