@@ -29,6 +29,8 @@
 #  (o con VANGAB_TERM=1). Il setup e' in vim/ (vimrc tuo, plugin/vangab.vim
 #  per F5, F6 e i comandi): Vim richiama questo script con i comandi "_..."
 #  e lo stato della sessione (modalita', strict, kata) sta in $WORK/.sessione.
+#  LSP: Vim usa il clangd del clang di vangab (VANGAB_CLANGD); come si
+#  compila glielo dice compile_flags.txt (sketch e progetti C/C++).
 #
 #  Variabili facoltative:
 #    VANGAB_PROGETTI=cartella  dove persist crea i progetti (se no C:\DEV\progetti)
@@ -160,6 +162,31 @@ setmode() {
             echo "Modalita' valide: c99 (predefinita), c89, cpp, gfx, sdl3, java"
             return 1 ;;
     esac
+}
+
+# --- compile_flags.txt FILE [flag...]: dice a clangd (l'LSP di Vim) come
+#     si compila, cosi' gli errori nell'editor sono quelli di F5.
+#     Un flag per riga; i percorsi relativi partono dalla cartella del file ---
+scrivi_flags() {
+    _f=$1
+    shift
+    _x=c
+    [ "$MODE" = cpp ] && _x=c++
+    # -x: anche i .h vanno letti come C (o C++)
+    for _w in "-x$_x" $STDFLAG -Wall -Wextra "$@"; do say "$_w"; done > "$_f"
+}
+
+# --- compile_flags.txt dello sketch (cambia con la modalita') ---
+flags_sketch() {
+    if [ "$FAMILY" = java ]; then
+        rm -f compile_flags.txt
+    elif [ -n "$GFX" ]; then
+        scrivi_flags compile_flags.txt -isystem "$RL/include"
+    elif [ -n "$SDL" ]; then
+        scrivi_flags compile_flags.txt -isystem "$SDL3/include"
+    else
+        scrivi_flags compile_flags.txt
+    fi
 }
 
 # --- compila lo sketch; gli argomenti sono flag in piu' per il C ---
@@ -406,7 +433,13 @@ progetto_c() {
     marca
     scrivi_build_c
     scrivi_vscode
-    echo "build/" > "$PDIR/.gitignore"
+    # per clangd: gli stessi flag di build.sh
+    set -- -D_DEBUG -Isrc
+    [ -n "$SDL" ] && set -- "$@" -isystem vendor/SDL3/include
+    [ -n "$GFX" ] && set -- "$@" -isystem vendor/raylib/include
+    scrivi_flags "$PDIR/compile_flags.txt" "$@"
+    # .cache/ e' l'indice di clangd
+    printf 'build/\n.cache/\n' > "$PDIR/.gitignore"
 }
 
 progetto_java() {
@@ -826,6 +859,8 @@ aiuto() {
    :Storico      apri la cartella con gli sketch dei giorni passati
    :Persist nome trasforma lo sketch in un progetto e lo apre in una scheda nuova
    gt / gT       scheda successiva / precedente (F5 vale per la scheda in cui sei)
+   Ctrl+n        albero dei file del progetto
+   F12 K F2      definizione, documentazione, rinomina (LSP, C/C++)
    :Vangab       questo elenco
 
  Java: la classe si deve chiamare Sketch. Da Java 25 basta scrivere void main() { ... }
@@ -839,6 +874,11 @@ apri_vim() {
     helper vim/plugin/vangab.vim || return 1
     # i plugin (vimplugin.sh): se mancano Vim parte lo stesso
     needplug
+    # clangd per l'LSP sta nel clang di vangab (non serve per lo sketch Java)
+    VANGAB_CLANGD=
+    if [ "$FAMILY" != java ] && needtc && [ -f "$DK/bin/clangd.exe" ]; then
+        VANGAB_CLANGD=$DK/bin/clangd.exe
+    fi
     _cfg=$(printf '%s' "$LIB/vim" | sed 's/ /\\ /g')
     _pack=$(printf '%s' "$VIMPACK" | sed 's/ /\\ /g')
     # Vim legge solo il setup di vangab: niente _vimrc o vimfiles del PC.
@@ -846,7 +886,7 @@ apri_vim() {
     # plugin standard (netrw) sono pacchetti in $VIMRUNTIME/pack/dist/opt
     set -- -u "$LIB/vim/vimrc" -i "$VHOME/viminfo" \
         --cmd "set runtimepath=$_cfg,\$VIMRUNTIME,\$VIMRUNTIME/after,$_cfg/after packpath=$_cfg,${_pack:+$_pack,}\$VIMRUNTIME" "$@"
-    export VANGAB_SH VANGAB_SCRIPT="$SCRIPT" VANGAB_TERM
+    export VANGAB_SH VANGAB_SCRIPT="$SCRIPT" VANGAB_TERM VANGAB_CLANGD
     # Vim per Windows usa cmd.exe per :! e system(): niente SHELL dell'sh di Git
     unset SHELL
     [ -n "$VANGAB_HEADLESS" ] && return 0
@@ -912,6 +952,7 @@ davim() {
         _persist) persist "$@" || _e=1 ;;
         *)        echo "Comando sconosciuto: $_c"; _e=1 ;;
     esac
+    flags_sketch
     salva_stato
     return $_e
 }
@@ -963,6 +1004,7 @@ if ! needlang; then
 fi
 needextra || exit 1
 newsheet
+flags_sketch
 salva_stato
 if [ "$FAMILY" = java ]; then say "JDK pronto: $(dos "$JAVA_HOME")"; else say "Compilatore pronto: $(dos "$DK")"; fi
 say "Cartella di lavoro: $(dos "$WORK")"

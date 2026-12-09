@@ -72,6 +72,23 @@ scheda (il progetto). Nell'albero: Invio apre il file accanto, `t` in una
 scheda nuova, `s`/`i` dividendo la finestra, `m` menu per creare, rinominare e
 cancellare file, `?` tutti i tasti. Ctrl+w poi w passa dall'albero al codice.
 
+**LSP (plugin lsp + clangd):** Vim capisce il codice C/C++ come VS Code. clangd
+è già nel clang di vangab; come compilare glielo dice `compile_flags.txt`, che
+vangab scrive accanto allo sketch e in ogni progetto C/C++ (gli stessi flag di
+F5 e di `build.sh`).
+
+| Tasto | Cosa fa |
+|---|---|
+| F12 | vai alla definizione (Ctrl+o torna indietro) |
+| Maiusc+F12 | dove viene usato |
+| K | documentazione di quello che sta sotto il cursore |
+| F2 | rinomina ovunque |
+| `]d` / `[d` | errore successivo / precedente |
+
+Mentre scrivi: suggerimenti di completamento, errori sottolineati con il
+messaggio in fondo alla riga, colori in base al significato (funzioni,
+variabili, parametri, macro). `:LspShowAllServers` mostra lo stato di clangd.
+
 ## Progetti
 
 `persist` trasforma lo sketch in un progetto, `vangab create` ne crea uno vuoto.
@@ -118,7 +135,7 @@ dei progetti marcati: il codice resta, gli altri progetti non li tocca.
 | `sdl3.sh` | [SDL3](https://github.com/libsdl-org/SDL) (devel mingw) | 3.4.22 | SHA-256 |
 | `vim.sh` | [Vim](https://github.com/vim/vim-win32-installer) (gvim e vim, firmati) | 9.2.1479 | SHA-256 |
 | `font.sh` | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 2.304 | SHA-256 |
-| `vimplugin.sh` | plugin di Vim: [NERDTree](https://github.com/preservim/nerdtree) | 7.1.3 | SHA-256 |
+| `vimplugin.sh` | plugin di Vim: [NERDTree](https://github.com/preservim/nerdtree), [lsp](https://github.com/yegappan/lsp) | 7.1.3, commit c6bf81c | SHA-256 |
 
 Per aggiornare un componente cambia versione e hash in cima al suo script
 (l'hash è nella pagina della release). vangab scarica la nuova versione

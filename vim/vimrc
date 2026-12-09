@@ -96,3 +96,62 @@ augroup albero
     autocmd!
     autocmd BufEnter * if winnr('$') == 1 && exists('b:NERDTree') && b:NERDTree.isTabTree() | call feedkeys(":quit\<CR>:\<BS>") | endif
 augroup END
+
+" --- Passo 4: Vim capisce il codice (plugin lsp + clangd) ----------
+"  clangd e' il "cervello" che legge il C come il compilatore; il plugin
+"  lsp fa parlare Vim con lui. Come compilare glielo dice compile_flags.txt,
+"  che vangab scrive accanto allo sketch e in ogni progetto.
+"
+"  F12        vai alla definizione        (Ctrl+o torna indietro)
+"  Maiusc+F12 dove viene usato (lista sotto, Invio per andarci)
+"  K          documentazione di quello che sta sotto il cursore
+"  F2         rinomina ovunque
+"  ]d / [d    errore successivo / precedente
+"  Mentre scrivi compaiono i suggerimenti: frecce o Ctrl+n / Ctrl+p per
+"  sceglierne uno, Invio per confermare. :LspShowAllServers = stato di clangd
+
+" clangd: lo trova vangab nel suo clang (VANGAB_CLANGD)
+" --background-index: indicizza tutto il progetto, per F12 su ogni file
+augroup lsp_setup
+    autocmd!
+    if !empty($VANGAB_CLANGD)
+        autocmd User LspSetup call LspAddServer([#{
+            \ name: 'clangd',
+            \ filetype: ['c', 'cpp'],
+            \ path: $VANGAB_CLANGD,
+            \ args: ['--background-index']
+            \ }])
+    endif
+    autocmd User LspSetup call LspOptionsSet(#{
+        \ semanticHighlight: v:true,
+        \ showDiagWithVirtualText: v:true,
+        \ diagVirtualTextAlign: 'after',
+        \ completionMatcher: 'fuzzy',
+        \ })
+augroup END
+" semanticHighlight:        colori in base al significato (funzioni,
+"                           variabili, parametri, macro...)
+" showDiagWithVirtualText:  il messaggio d'errore in fondo alla riga
+" completionMatcher fuzzy:  "plupd" suggerisce anche player_update
+
+" i tasti, solo nei file dove clangd e' attivo
+augroup lsp_tasti
+    autocmd!
+    autocmd User LspAttached {
+        nnoremap <buffer> <F12> <Cmd>LspGotoDefinition<CR>
+        nnoremap <buffer> <S-F12> <Cmd>LspShowReferences<CR>
+        nnoremap <buffer> K <Cmd>LspHover<CR>
+        nnoremap <buffer> <F2> <Cmd>LspRename<CR>
+        nnoremap <buffer> ]d <Cmd>LspDiag next<CR>
+        nnoremap <buffer> [d <Cmd>LspDiag prev<CR>
+    }
+augroup END
+
+" colonna dei segni sempre visibile: quando compare un errore il testo
+" non si sposta
+set signcolumn=yes
+
+" vim nel terminale (SSH): i colori pieni del tema, come in gvim
+if !has('gui_running')
+    set termguicolors
+endif
