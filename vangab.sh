@@ -8,6 +8,7 @@
 #        vangab c89|cpp|gfx|sdl3  sketch in C89, C++17, C99 + raylib, C99 + SDL3
 #        vangab java [V]          sketch in Java (Sketch.java), V = 8 11 17 21 25
 #        vangab vim [file...]     Vim con il tuo setup, nella cartella corrente
+#        vangab apri FILE         gvim sul file, nella cartella del progetto (doppio clic)
 #        vangab create NOME [M]   progetto vuoto NOME in modalita' M (come sopra)
 #        vangab build [...]       clang nel PATH, poi build.sh del progetto qui
 #        vangab debug             build.sh, poi apre l'eseguibile in RAD Debugger
@@ -733,6 +734,7 @@ canc() {
     say "  - $(dos "$VHOME")   (clang, JDK, Maven e le sue dipendenze, debugger, raylib, SDL3, Vim)"
     echo "  - il font JetBrains Mono installato da vangab"
     echo "  - vangab dal PATH dell'utente"
+    echo "  - gvim come editor dei sorgenti (doppio clic su .c .h .cpp .hpp)"
     say "  - le impostazioni del debugger in $(dos "$(win "$APPDATA")/raddbg")"
     echo "  - build/ e target/ nei progetti creati con persist (il codice resta)"
     echo "  - lo script vangab.bat"
@@ -752,6 +754,7 @@ canc() {
     fi
     togli_font
     togli_path
+    togli_editor
     # file di lavoro di Java (si ricreano da soli)
     rm -rf "$LA/Temp/hsperfdata_$USERNAME"
     [ -e "$WORK" ] && say "[!] Non sono riuscito a cancellare $(dos "$WORK") del tutto (file aperto?)."
@@ -814,6 +817,58 @@ togli_path() {
     return 0
 }
 
+# --- doppio clic sui sorgenti: gvim (con vangab) come editor dell'utente ---
+CLASSI='HKCU\Software\Classes'
+PROGID=vangab.sorgente
+ESTENSIONI='.c .h .cpp .hpp'
+
+registra_editor() {
+    _cmd='"%LOCALAPPDATA%\vangab\vangab.bat" apri "%1"'
+    _ico="$(dos "$GVIM"),0"
+    # gia' fatto (e Vim non e' cambiato): niente da fare
+    reg query "$CLASSI\\$PROGID\\DefaultIcon" //ve 2>/dev/null | tr -d '\r' | grep -qF "$_ico" && return 0
+    reg add "$CLASSI\\$PROGID" //ve //d "Sorgente (vangab)" //f >/dev/null || return 0
+    reg add "$CLASSI\\$PROGID\\DefaultIcon" //ve //d "$_ico" //f >/dev/null
+    reg add "$CLASSI\\$PROGID\\shell\\open\\command" //ve //t REG_EXPAND_SZ //d "$_cmd" //f >/dev/null
+    for _e in $ESTENSIONI; do
+        # doppio clic: solo se nessun altro programma ha gia' l'estensione
+        # ("(valore non impostato)" e simili: reg lo scrive nella lingua di Windows)
+        _att=$(reg query "$CLASSI\\$_e" //ve 2>/dev/null | tr -d '\r' | sed -n 's/^ *([^)]*) *REG_[A-Z_]* *//p')
+        case "$_att" in ''|'('*) reg add "$CLASSI\\$_e" //ve //d $PROGID //f >/dev/null ;; esac
+        # sempre in "Apri con"
+        reg add "$CLASSI\\$_e\\OpenWithProgids" //v $PROGID //t REG_NONE //f >/dev/null
+    done
+    echo "gvim e' l'editor dei sorgenti C/C++: doppio clic su un .c e si apre qui."
+}
+
+togli_editor() {
+    reg delete "$CLASSI\\$PROGID" //f >/dev/null 2>&1
+    for _e in $ESTENSIONI; do
+        reg delete "$CLASSI\\$_e\\OpenWithProgids" //v $PROGID //f >/dev/null 2>&1
+        reg query "$CLASSI\\$_e" //ve 2>/dev/null | tr -d '\r' | grep -q " $PROGID\$" &&
+            reg delete "$CLASSI\\$_e" //ve //f >/dev/null 2>&1
+    done
+    return 0
+}
+
+# --- vangab apri FILE: il doppio clic su un sorgente. Vim parte nella
+#     cartella del progetto (dove sta build.sh, per F5 e l'LSP), se no in
+#     quella del file; la finestra di cmd si chiude subito ---
+apri_file() {
+    [ -n "$1" ] || { echo "Uso: vangab apri file"; return 1; }
+    OFFLINE=1
+    _file=$(win "$1")
+    _dir=$(dirname "$_file")
+    _p=$_dir
+    while :; do
+        [ -f "$_p/build.sh" ] && break
+        case "$_p" in */*) _p=${_p%/*} ;; *) _p=; break ;; esac
+    done
+    cd "${_p:-$_dir}" || return 1
+    VANGAB_TERM=
+    STACCA=1 apri_vim "$_file"
+}
+
 pulisci_progetto() {
     [ -f "$1/.vangab" ] || return 0
     if [ -d "$1/build" ]; then
@@ -838,6 +893,7 @@ aiuto() {
               apre lo sketch in Vim (gvim; via SSH vim nel terminale)
 
  Vim:         vangab vim [file...]   Vim con il tuo setup, nella cartella corrente
+              vangab apri file       gvim sul file, nel suo progetto (e' il doppio clic)
 
  Progetti:    vangab create nome [modalita']   progetto vuoto (modalita' come sopra)
               vangab build    compila con build.sh (nella cartella del progetto)
@@ -861,6 +917,7 @@ aiuto() {
    gt / gT       scheda successiva / precedente (F5 vale per la scheda in cui sei)
    Ctrl+n        albero dei file del progetto
    F12 K F2      definizione, documentazione, rinomina (LSP, C/C++)
+   \f  \g        cerca un file per nome / un testo in tutto il progetto
    :Vangab       questo elenco
 
  Java: la classe si deve chiamare Sketch. Da Java 25 basta scrivere void main() { ... }
@@ -894,7 +951,13 @@ apri_vim() {
         "$VIMEXE" "$@"
     else
         needfont
-        "$GVIM" "$@"
+        registra_editor
+        if [ -n "$STACCA" ]; then
+            # doppio clic: gvim va avanti da solo, la finestra di cmd si chiude
+            "$GVIM" "$@" &
+        else
+            "$GVIM" "$@"
+        fi
     fi
 }
 
@@ -994,6 +1057,7 @@ case "$1" in
     build)  shift; costruisci "$@"; exit ;;
     debug)  debug_progetto; exit ;;
     vim)    shift; apri_vim "$@"; exit ;;
+    apri)   shift; apri_file "$@"; exit ;;
 esac
 
 setmode "${1:-c99}" "$2" || exit 1

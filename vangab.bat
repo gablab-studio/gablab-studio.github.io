@@ -37,6 +37,9 @@ if not defined SH (
     exit /b 1
 )
 
+rem doppio clic su un sorgente (vangab apri FILE): parte subito con la copia salvata
+if /i "%~1"=="apri" if exist "%VHOME%\lib\vangab.sh" goto avvia
+
 rem --- vangab.sh: sempre l'ultima versione; senza rete usa la copia salvata ---
 curl -fsSL -o "%VHOME%\lib\vangab.sh.tmp" "%BASEURL%/vangab.sh" >nul 2>&1 && move /y "%VHOME%\lib\vangab.sh.tmp" "%VHOME%\lib\vangab.sh" >nul
 if exist "%VHOME%\lib\vangab.sh.tmp" del "%VHOME%\lib\vangab.sh.tmp"
@@ -45,6 +48,7 @@ if not exist "%VHOME%\lib\vangab.sh" (
     exit /b 1
 )
 
+:avvia
 set "VANGAB_BASEURL=%BASEURL%"
 rem VANGAB_SH: Vim lo usa per richiamare vangab.sh (F5, F6, :Mode...)
 set "VANGAB_SH=%SH%"

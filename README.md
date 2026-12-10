@@ -11,6 +11,11 @@ In PowerShell: `curl.exe -LO https://gablab-studio.github.io/vangab.bat; .\vanga
 Dopo il primo avvio `vangab` è nel PATH del tuo utente: nei cmd aperti da
 quel momento funziona da qualsiasi cartella.
 
+Diventa anche l'editor dei sorgenti: doppio clic su un `.c`, `.h`, `.cpp` o
+`.hpp` e si apre gvim con il tuo setup, nella cartella del progetto. Solo per
+le estensioni che nessun altro programma aveva già preso; vangab compare
+comunque in "Apri con".
+
 Niente permessi di amministratore e niente installazioni di sistema. I componenti
 si scaricano solo quando servono, in versioni fissate e controllate con un hash.
 
@@ -30,6 +35,7 @@ uguale su ogni PC.
 | `vangab c89` / `cpp` / `gfx` / `sdl3` | sketch in C89, C++17, C99 con raylib o C99 con SDL3 |
 | `vangab java [8\|11\|17\|21\|25]` | sketch in Java (predefinita 25) |
 | `vangab vim [file...]` | Vim con il tuo setup, nella cartella corrente (in un progetto F5 compila ed esegue) |
+| `vangab apri file` | apre il file in gvim, nella cartella del suo progetto: è il comando del doppio clic sui sorgenti |
 | `vangab create nome [modalità]` | progetto vuoto, senza sketch (modalità come sopra, predefinita c99) |
 | `vangab build [...]` | nella cartella di un progetto: mette clang nel PATH e lancia `build.sh` |
 | `vangab debug` | nella cartella di un progetto C/C++: compila e apre RAD Debugger |
@@ -89,6 +95,12 @@ Mentre scrivi: suggerimenti di completamento, errori sottolineati con il
 messaggio in fondo alla riga, colori in base al significato (funzioni,
 variabili, parametri, macro). `:LspShowAllServers` mostra lo stato di clangd.
 
+**Cercare nel progetto (come IntelliJ, senza plugin):** `\f` (cioè `:find `)
+cerca un file per nome, fuzzy (`plup` trova `player_update.c`); `\g` (cioè
+`:Grep `) cerca un testo in tutti i file, con i risultati mentre scrivi. Invio
+apre. Si saltano `build/`, `.cache/`, `.git/` e `target/`. Sono ricette della
+documentazione di Vim (`:help fuzzy-file-picker`); `:Grep` usa il grep di Git.
+
 ## Progetti
 
 `persist` trasforma lo sketch in un progetto, `vangab create` ne crea uno vuoto.
@@ -119,7 +131,7 @@ dentro vangab; se ne manca uno dice quale `vangab -i` lanciare.
 | `%LOCALAPPDATA%\vangab\lib` | copie locali degli script e del setup di Vim |
 | `C:\DEV\progetti` | progetti creati con `persist` (marcati dal file `.vangab`) |
 
-`vangab canc` cancella le prime quattro e il font JetBrains Mono, toglie vangab dal PATH, e svuota solo `build\` e `target\`
+`vangab canc` cancella le prime quattro e il font JetBrains Mono, toglie vangab dal PATH e dal doppio clic sui sorgenti, e svuota solo `build\` e `target\`
 dei progetti marcati: il codice resta, gli altri progetti non li tocca.
 
 ## Componenti

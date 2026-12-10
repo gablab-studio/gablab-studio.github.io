@@ -152,6 +152,87 @@ augroup END
 set signcolumn=yes
 
 " vim nel terminale (SSH): i colori pieni del tema, come in gvim
+" (silent!: se il terminale non li supporta si resta senza, niente errore)
 if !has('gui_running')
-    set termguicolors
+    silent! set termguicolors
 endif
+
+" --- Passo 5: cercare nel progetto, come in IntelliJ ---------------
+"  \f  (= :find )  cerca un FILE per nome. Fuzzy: "plup" trova
+"                  src/player_update.c. La lista si aggiorna mentre scrivi:
+"                  frecce o Tab per scegliere, Invio apre il file
+"                  (:tabfind al posto di :find lo apre in una scheda nuova)
+"  \g  (= :Grep )  cerca un TESTO dentro tutti i file del progetto:
+"                  i risultati arrivano mentre scrivi, Invio ti porta li'
+"  \ e' il tasto accanto all'1. Si cerca nella cartella della scheda
+"  (il progetto); build/, .cache/, .git/ e target/ si saltano.
+"  Ricette della documentazione di Vim: :help fuzzy-file-picker
+
+nnoremap <Leader>f :find<Space>
+nnoremap <Leader>g :Grep<Space>
+
+" i suggerimenti compaiono da soli mentre scrivi, in ogni comando (:)
+" e ricerca (/): non serve piu' premere Tab
+augroup riga_comandi
+    autocmd!
+    autocmd CmdlineChanged [:\/\?] call wildtrigger()
+augroup END
+set wildmode=noselect:lastused,full
+" frecce su/giu': la cronologia dei comandi gia' scritti
+cnoremap <expr> <Up>   wildmenumode() ? "\<C-E>\<Up>"   : "\<Up>"
+cnoremap <expr> <Down> wildmenumode() ? "\<C-E>\<Down>" : "\<Down>"
+
+" cartelle da non guardare: compilati, indice di clangd, git, Maven
+let s:salta = '\v^(build|\.cache|\.git|target)[\\/]'
+
+" -- :find fuzzy: la lista dei file si legge una volta per ricerca --
+set findfunc=CercaFile
+let s:file_progetto = []
+function CercaFile(testo, _)
+    if empty(s:file_progetto)
+        autocmd CmdlineLeave : ++once let s:file_progetto = []
+        let s:file_progetto = filter(expand('**', 1, 1),
+            \ {_, f -> !isdirectory(f) && f !~# s:salta})
+    endif
+    return empty(a:testo) ? s:file_progetto : matchfuzzy(s:file_progetto, a:testo)
+endfunction
+
+" -- :Grep: il grep di Git (c'e' su ogni PC con vangab); -F testo
+"    normale, -i senza badare a maiuscole, -I salta i file binari --
+if !empty($VANGAB_SH)
+    let &grepprg = shellescape(fnamemodify($VANGAB_SH, ':h') .. '/grep.exe')
+        \ .. ' -rnIiF --exclude-dir=build --exclude-dir=.cache'
+        \ .. ' --exclude-dir=.git --exclude-dir=target -e $* .'
+endif
+command! -nargs=+ -complete=customlist,s:Grep Grep call s:VaiAlRisultato()
+" cerca da 2 lettere in su, con tutto il testo scritto dopo :Grep
+function s:Grep(arglead, cmdline, cursorpos)
+    let testo = matchstr(a:cmdline, '^\s*Grep\s\+\zs.*')
+    if len(testo) < 2
+        return []
+    endif
+    return systemlist(substitute(&grepprg, '\$\*', '\=shellescape(testo)', ''))
+endfunction
+" apre il file del risultato scelto, alla riga giusta
+function s:VaiAlRisultato()
+    let item = getqflist(#{lines: [s:scelto]}).items[0]
+    execute 'buffer ' .. item.bufnr
+    call setbufvar(item.bufnr, '&buflisted', 1)
+    call cursor(item.lnum, max([item.col, 1]))
+endfunction
+" Invio senza aver scelto: si prende il primo della lista
+augroup riga_comandi_invio
+    autocmd!
+    autocmd CmdlineLeavePre :
+        \ if get(cmdcomplete_info(), 'matches', []) != [] |
+        \   let s:info = cmdcomplete_info() |
+        \   if getcmdline() =~ '^\s*\(tab\)\=fin\%[d]\s' && s:info.selected == -1 |
+        \     call setcmdline(matchstr(getcmdline(), '^\s*\S\+') .. ' ' .. s:info.matches[0]) |
+        \   endif |
+        \   if getcmdline() =~ '^\s*Grep\s' |
+        \     let s:scelto = s:info.selected != -1
+        \         ? s:info.matches[s:info.selected] : s:info.matches[0] |
+        \     call setcmdline(s:info.cmdline_orig) |
+        \   endif |
+        \ endif
+augroup END
