@@ -38,6 +38,7 @@ uguale su ogni PC.
 | `vangab apri file` | apre il file in gvim, nella cartella del suo progetto: è il comando del doppio clic sui sorgenti |
 | `vangab create nome [modalità]` | progetto vuoto, senza sketch (modalità come sopra, predefinita c99) |
 | `vangab build [...]` | nella cartella di un progetto: mette clang nel PATH e lancia `build.sh` |
+| `vangab build release` | nella cartella di un progetto C/C++: versione finale ottimizzata (`-O2`, senza debug) in `build\release\` |
 | `vangab debug` | nella cartella di un progetto C/C++: compila e apre RAD Debugger |
 | `vangab -i X [V]` | scarica solo il componente X: `clang`, `jdk [V]`, `maven`, `debugger`, `raylib`, `sdl3`, `vim`, `font`, `plugin` |
 | `vangab help` | tutti i comandi |
@@ -107,10 +108,11 @@ documentazione di Vim (`:help fuzzy-file-picker`); `:Grep` usa il grep di Git.
 Il progetto va in `C:\DEV\progetti\<nome>`:
 
 - **C/C++:** `src\main.c` (o `.cpp`), `src\unity.c` per la unity build,
-  `build.sh` che compila in `build\<nome>.exe`, le librerie in
+  `build.sh` che compila in `build\<nome>.exe` (debug, con il `.pdb` per il debugger)
+  o con `release` in `build\release\<nome>.exe` (ottimizzato, senza debug), le librerie in
   `vendor\<libreria>\{include,lib,bin}` (SDL3 con `sdl3`, raylib con `gfx`), e `.vscode\`:
   Ctrl+Maiusc+B compila (`vangab build`), F5 debug con VS Code, Ctrl+F5 esegue,
-  il task "RAD Debugger" lancia `vangab debug`.
+  il task "build release" lancia `vangab build release`, il task "RAD Debugger" lancia `vangab debug`.
 - **Java:** progetto Maven con `src\main\java\Main.java` (la classe `Sketch`
   diventa `Main`); `vangab build` compila, `vangab build run` compila ed esegue.
 

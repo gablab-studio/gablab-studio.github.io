@@ -11,6 +11,7 @@
 #        vangab apri FILE         gvim sul file, nella cartella del progetto (doppio clic)
 #        vangab create NOME [M]   progetto vuoto NOME in modalita' M (come sopra)
 #        vangab build [...]       clang nel PATH, poi build.sh del progetto qui
+#                                 (C/C++: "vangab build release" = versione finale)
 #        vangab debug             build.sh, poi apre l'eseguibile in RAD Debugger
 #        vangab -i X [V]          scarica solo il componente X
 #        vangab canc              cancella tutto quello che vangab ha creato
@@ -505,6 +506,7 @@ riepilogo() {
         [ -n "$SDL" ] && echo "  vendor/SDL3/   SDL3: include, lib, bin"
         [ -n "$GFX" ] && echo "  vendor/raylib/ raylib: include, lib"
         echo "  build.sh      compila in build/$PNAME.exe   (vangab build)"
+        echo "                release in build/release/     (vangab build release)"
         echo "  .vscode/      Ctrl+Shift+B compila, F5 debug, Ctrl+F5 esegue"
     fi
     [ "$1" = vim ] || gui explorer "$(dos "$PDIR")"
@@ -538,12 +540,12 @@ projroot() {
 #     clang nel PATH (ce lo mette vangab build) ---
 scrivi_build_c() {
     _inc="-Isrc"
-    _lnk="-static -Wl,--pdb="
+    _lnk="-static"
     _dll=
     if [ -n "$SDL" ]; then
         _inc="$_inc -isystem vendor/SDL3/include"
         _lnk="$_lnk vendor/SDL3/lib/libSDL3.dll.a"
-        _dll='cp vendor/SDL3/bin/SDL3.dll build/'
+        _dll='cp vendor/SDL3/bin/SDL3.dll $out/'
     fi
     if [ -n "$GFX" ]; then
         _inc="$_inc -isystem vendor/raylib/include"
@@ -552,20 +554,36 @@ scrivi_build_c() {
     {
         echo '#!/bin/sh'
         echo "# build.sh - $PNAME ($LABEL): vangab build, o qualsiasi sh con $CC nel PATH"
+        echo "#   sh build.sh           debug:   build/$PNAME.exe + .pdb per il debugger"
+        echo "#   sh build.sh release   release: build/release/$PNAME.exe, ottimizzato"
         echo 'set -e'
         echo 'cd "$(dirname "$0")"'
         echo
         echo "assembly=$PNAME"
-        echo "compilerFlags=\"$STDFLAG -g -gcodeview -O0 -Wall -Wextra\""
+        echo "compilerFlags=\"$STDFLAG -Wall -Wextra\""
         echo "includeFlags=\"$_inc\""
         echo "linkerFlags=\"$_lnk\""
-        echo 'defines="-D_DEBUG"'
         echo
-        echo 'mkdir -p build'
+        echo 'if [ "$1" = release ]; then'
+        echo '    # -O2 ottimizza, -s toglie i simboli: exe piccolo e veloce, niente debug'
+        echo '    out=build/release'
+        echo '    compilerFlags="$compilerFlags -O2"'
+        echo '    defines="-DNDEBUG"'
+        echo '    linkerFlags="$linkerFlags -s"'
+        echo 'else'
+        echo '    # -g -gcodeview + --pdb=: informazioni di debug nel formato di Windows'
+        echo '    # (build/*.pdb) per RAD Debugger; -O0: il codice resta come lo scrivi'
+        echo '    out=build'
+        echo '    compilerFlags="$compilerFlags -g -gcodeview -O0"'
+        echo '    defines="-D_DEBUG"'
+        echo '    linkerFlags="$linkerFlags -Wl,--pdb="'
+        echo 'fi'
+        echo
+        echo 'mkdir -p $out'
         [ -n "$_dll" ] && echo "$_dll"
         echo
         echo 'set -x'
-        echo "$CC src/$UNITY \$compilerFlags -o build/\$assembly.exe \$defines \$includeFlags \$linkerFlags"
+        echo "$CC src/$UNITY \$compilerFlags -o \$out/\$assembly.exe \$defines \$includeFlags \$linkerFlags"
     } > "$PDIR/build.sh"
 }
 
@@ -628,6 +646,15 @@ scrivi_vscode() {
       "args": ["/c", "${env:LOCALAPPDATA}\\vangab\\vangab.bat", "build"],
       "options": { "cwd": "${workspaceFolder}" },
       "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "build release",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/c", "${env:LOCALAPPDATA}\\vangab\\vangab.bat", "build", "release"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "build",
       "problemMatcher": "$gcc"
     },
     {
@@ -897,6 +924,7 @@ aiuto() {
 
  Progetti:    vangab create nome [modalita']   progetto vuoto (modalita' come sopra)
               vangab build    compila con build.sh (nella cartella del progetto)
+              vangab build release   versione finale in build\release (C/C++)
               vangab debug    compila e apre RAD Debugger (C/C++)
 
  Componenti:  vangab -i X     scarica solo X, senza aprire lo sketch

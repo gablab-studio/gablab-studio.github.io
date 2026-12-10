@@ -76,6 +76,36 @@ set clipboard=unnamed
 set mouse=a
 " puoi passare a un altro file senza aver salvato quello aperto
 set hidden
+" i file di recupero di Vim (.swp) stanno nella cartella di vangab, non accanto
+" ai sorgenti: niente .swp nel tree o in git (// = nome con il percorso intero)
+if &viminfofile !~? '^\(NONE\)\=$'
+    let s:swap = fnamemodify(&viminfofile, ':p:h') .. '/swap'
+    silent! call mkdir(s:swap, 'p')
+    let &directory = s:swap .. '//'
+endif
+" Alt+freccia su/giu' sposta la riga (o le righe selezionate), come VSCode;
+" == e gv=gv sistemano l'indentazione nella nuova posizione
+nnoremap <M-Up>   <Cmd>move .-2<CR>==
+nnoremap <M-Down> <Cmd>move .+1<CR>==
+inoremap <M-Up>   <Esc><Cmd>move .-2<CR>==gi
+inoremap <M-Down> <Esc><Cmd>move .+1<CR>==gi
+xnoremap <M-Up>   :move '<-2<CR>gv=gv
+xnoremap <M-Down> :move '>+1<CR>gv=gv
+" Tab / Maiusc+Tab sulle righe selezionate le spostano a destra / sinistra
+" e la selezione resta, come VSCode (il modo di Vim: > e <)
+xnoremap <Tab>   >gv
+xnoremap <S-Tab> <gv
+
+" -- comprimere i blocchi (fold): za apre/chiude quello sotto il cursore,
+"    zM chiude tutto, zR apre tutto --
+" C/C++: i blocchi {} (dalla sintassi); gli altri file: per indentazione
+set foldmethod=indent
+augroup blocchi
+    autocmd!
+    autocmd FileType c,cpp setlocal foldmethod=syntax
+augroup END
+" all'apertura di un file tutti i blocchi sono aperti
+set foldlevelstart=99
 
 " --- Passo 3: l'albero dei file (plugin NERDTree) ------------------
 "  Nell'albero:  Invio  apre il file accanto all'albero (stessa scheda)
