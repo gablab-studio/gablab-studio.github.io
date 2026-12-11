@@ -95,6 +95,11 @@ xnoremap <M-Down> :move '>+1<CR>gv=gv
 " e la selezione resta, come VSCode (il modo di Vim: > e <)
 xnoremap <Tab>   >gv
 xnoremap <S-Tab> <gv
+" Ctrl+s salva, da qualsiasi modo, e mentre scrivi resti in inserimento
+" (update: scrive solo se ci sono modifiche)
+nnoremap <C-s> <Cmd>update<CR>
+inoremap <C-s> <Cmd>update<CR>
+xnoremap <C-s> <Esc><Cmd>update<CR>
 
 " -- comprimere i blocchi (fold): za apre/chiude quello sotto il cursore,
 "    zM chiude tutto, zR apre tutto --
