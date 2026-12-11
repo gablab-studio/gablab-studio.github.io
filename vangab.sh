@@ -936,6 +936,7 @@ aiuto() {
  Dentro Vim (salva da solo prima di compilare):
    F5            compila ed esegui (sketch o progetto); gli errori vanno nella quickfix
    F6            compila in debug e apri RAD Debugger (solo C/C++)
+   F7            compila la release ed eseguila (progetti C/C++)
    :Mode X [V]   cambia modalita': c99, c89, cpp, gfx, sdl3, java [versione]
    :Strict       attiva/disattiva -Werror (avvisi = errori)
    :Kata         tempi e record delle tue sessioni
@@ -1007,11 +1008,12 @@ davim() {
     OFFLINE=1
     _c=$1
     shift
-    # nella cartella di un progetto F5 e F6 lavorano sul progetto
+    # nella cartella di un progetto F5, F6 e F7 lavorano sul progetto
     if [ -f build.sh ]; then
         case "$_c" in
             _esegui) esegui_progetto; return ;;
             _debug)  debug_progetto; return ;;
+            _release) esegui_progetto release; return ;;
             *) echo "Questo comando vale solo per lo sketch (vangab senza argomenti)."; return 1 ;;
         esac
     fi
@@ -1021,6 +1023,7 @@ davim() {
     case "$_c" in
         _esegui)  esegui || _e=1 ;;
         _debug)   debug_sketch || _e=1 ;;
+        _release) echo "F7 (release) vale per i progetti: :Persist nome per farne uno."; _e=1 ;;
         _modo)    cambiamodo "$@" || _e=1 ;;
         _strict)
             if [ -n "$STRICT" ]; then
@@ -1048,15 +1051,24 @@ davim() {
     return $_e
 }
 
-# --- F5 in un progetto: build.sh, poi l'eseguibile (Java: build.sh run) ---
+# --- F5 in un progetto: build.sh, poi l'eseguibile (Java: build.sh run);
+#     F7: build.sh release, poi build/release/NOME.exe ---
 esegui_progetto() {
     if [ -f pom.xml ]; then
+        [ -n "$1" ] && { echo "La build release c'e' solo nei progetti C/C++."; return 1; }
         _run='sh build.sh run'
         [ -n "$VANGAB_SH" ] && _run="\"$VANGAB_SH\" build.sh run"
     else
-        costruisci || return 1
-        _run=".\\build\\$(basename "$PWD").exe"
-        [ -f "build/$(basename "$PWD").exe" ] || { echo "Non trovo build/$(basename "$PWD").exe"; return 1; }
+        costruisci $1 || return 1
+        _out=build
+        [ -n "$1" ] && _out=build/release
+        _exe=$_out/$(basename "$PWD").exe
+        if [ ! -f "$_exe" ]; then
+            echo "Non trovo $_exe"
+            [ -n "$1" ] && echo "Il build.sh di questo progetto non ha la release: e' di una versione vecchia di vangab."
+            return 1
+        fi
+        _run=".\\$(printf '%s' "$_exe" | tr / '\\')"
     fi
     if [ -n "$VANGAB_TERM" ]; then
         say "@exec $_run"

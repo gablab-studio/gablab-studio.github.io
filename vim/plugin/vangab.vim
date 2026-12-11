@@ -5,7 +5,8 @@ vim9script noclear
 #  Lo scarica e lo carica vangab (vangab, vangab vim): non serve toccarlo,
 #  il TUO setup va in vimrc.
 #
-#  F5 compila ed esegue, F6 apre RAD Debugger, :Vangab elenca i comandi.
+#  F5 compila ed esegue, F6 apre RAD Debugger, F7 compila ed esegue la release
+#  (progetti C/C++), :Vangab elenca i comandi.
 #  Ogni comando salva i file e richiama vangab.sh con l'sh di Git
 #  (VANGAB_SH e VANGAB_SCRIPT li imposta vangab prima di aprire Vim).
 #  vangab.sh risponde con testo normale piu' due righe speciali:
@@ -123,6 +124,8 @@ nnoremap <F5> <Cmd>call g:VangabComando('_esegui')<CR>
 inoremap <F5> <Esc><Cmd>call g:VangabComando('_esegui')<CR>
 nnoremap <F6> <Cmd>call g:VangabComando('_debug')<CR>
 inoremap <F6> <Esc><Cmd>call g:VangabComando('_debug')<CR>
+nnoremap <F7> <Cmd>call g:VangabComando('_release')<CR>
+inoremap <F7> <Esc><Cmd>call g:VangabComando('_release')<CR>
 
 command! -nargs=+ Mode call g:VangabComando('_modo ' .. <q-args>)
 command! -nargs=1 Persist call g:VangabComando('_persist ' .. <q-args>)
